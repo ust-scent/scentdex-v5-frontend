@@ -365,6 +365,11 @@ export type Dictionary = {
   "trade.fillModal.partialHint": string;
   "trade.fillModal.deviationWarnAbove": string;
   "trade.fillModal.deviationWarnBelow": string;
+  "trade.fillModal.deviationWarnFarAbove": string;
+  "trade.fillModal.deviationWarnFarBelow": string;
+  "trade.fillModal.protocolFeeSeller": string;
+  "trade.fillModal.feeEstimate": string;
+  "trade.fillModal.feeFromSeller": string;
   "trade.fillModal.deviationAck": string;
   "trade.fillModal.orderStatus": string;
   "trade.fillModal.cantFillOwn": string;
@@ -945,6 +950,14 @@ const en: Dictionary = {
     "Warning: this order's price is {pct}% ABOVE the market reference ({ref}). Filling it means paying well over market — double-check before you proceed.",
   "trade.fillModal.deviationWarnBelow":
     "Warning: this order's price is {pct}% BELOW the market reference ({ref}). Filling it means selling well under market — double-check before you proceed.",
+  "trade.fillModal.deviationWarnFarAbove":
+    "Warning: this order's price is {pct}% ABOVE the market reference ({ref}). The price is far from the reference — check it's the price you intended before you proceed.",
+  "trade.fillModal.deviationWarnFarBelow":
+    "Warning: this order's price is {pct}% BELOW the market reference ({ref}). The price is far from the reference — check it's the price you intended before you proceed.",
+  "trade.fillModal.protocolFeeSeller": "Protocol fee ({bps}%, paid by the seller)",
+  "trade.fillModal.feeEstimate": "(estimate)",
+  "trade.fillModal.feeFromSeller":
+    "The fee comes out of the seller's {symbol} proceeds — what you receive and pay is unchanged.",
   "trade.fillModal.deviationAck":
     "I understand this price is far from the market reference and I want to proceed anyway.",
   "trade.fillModal.orderStatus": "Order status",
@@ -1534,6 +1547,14 @@ const ja: Dictionary = {
     "警告: この注文の価格は基準価格（{ref}）より {pct}% 高くなっています。約定すると市場価格より大幅に高く買うことになります。よくご確認ください。",
   "trade.fillModal.deviationWarnBelow":
     "警告: この注文の価格は基準価格（{ref}）より {pct}% 低くなっています。約定すると市場価格より大幅に安く売ることになります。よくご確認ください。",
+  "trade.fillModal.deviationWarnFarAbove":
+    "警告: この注文の価格は基準価格（{ref}）より {pct}% 高くなっています。基準価格から大きく離れているため、意図した値段か確認してください。",
+  "trade.fillModal.deviationWarnFarBelow":
+    "警告: この注文の価格は基準価格（{ref}）より {pct}% 低くなっています。基準価格から大きく離れているため、意図した値段か確認してください。",
+  "trade.fillModal.protocolFeeSeller": "プロトコル手数料（{bps}%・売り手が負担）",
+  "trade.fillModal.feeEstimate": "（目安）",
+  "trade.fillModal.feeFromSeller":
+    "手数料は売り手の受取（{symbol}）から差し引かれます。あなたの受取・支払は変わりません。",
   "trade.fillModal.deviationAck":
     "価格が基準価格から大きく離れていることを理解した上で続行します。",
   "trade.fillModal.orderStatus": "注文ステータス",

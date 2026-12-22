@@ -24,7 +24,12 @@ import { useTokenStatus } from "@/lib/hooks/useTokenStatus";
 import { useWeth } from "@/lib/hooks/useWeth";
 import { fetchRevertError, parseFillError } from "@/lib/parse-fill-error";
 import { formatPrice } from "@/lib/format-price";
-import { deviationWarning, referencePrice } from "@/lib/price-deviation";
+import {
+  deviationWarning,
+  referencePrice,
+  takerDeviationKind,
+} from "@/lib/price-deviation";
+import { fillFeeView } from "@/lib/fill-fee";
 import {
   buildPermit2Domain,
   EMPTY_PERMIT_SIGNATURE,
@@ -500,6 +505,20 @@ export function FillModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // Esc closes the fill modal, same as × (and the post-my-block dialog).
+  // Clears both consent boxes exactly like handleClose below.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setTermsAgreed(false);
+      setDeviationAck(false);
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
   if (!open || !order) return null;
 
   const baseDecimals = makerTokenMeta?.decimals ?? 18;
@@ -544,20 +563,33 @@ export function FillModal({
   // the legacy "You receive: <gross>" row — it would understate the fee in
   // a Case B fill. Fill is also disabled in those states (see buttonDisabled
   // below) so the taker can't act on a stale disclosure.
+  //
+  // 2026-12-23 (Alex): the fee is now ALWAYS disclosed. lib/fill-fee.ts
+  // mirrors the contract: Case B (taker sells the fee-side token) reduces
+  // the taker's receive → before / fee / after rows; Case A (taker buys the
+  // fee-side token from its seller) is carved from the MAKER's proceeds →
+  // the taker's receive is the full amount, plus a fee line saying the
+  // seller pays it. Until previewFee answers (no RPC, still loading) the
+  // same maths runs on the order's signed fee fields, flagged "estimate".
   const previewReady = previewQuery.isSuccess && previewQuery.data !== undefined;
-  const previewFee = previewQuery.data;
-  const feeAmount = previewFee?.[0] ?? 0n;
-  const feeToken =
-    previewFee?.[1] ?? ("0x0000000000000000000000000000000000000000" as Address);
-  const feeAppliesToTakerReceive =
-    previewReady &&
-    feeAmount > 0n &&
-    feeToken.toLowerCase() === order.order.makerToken.toLowerCase();
-  const netReceive = feeAppliesToTakerReceive
-    ? fillMaker - feeAmount
-    : fillMaker;
-  const youReceiveNet = formatBalance(netReceive, baseDecimals);
-  const youReceiveFee = formatBalance(feeAmount, baseDecimals);
+  const feeView = fillFeeView({
+    fillMaker,
+    fillTaker,
+    makerToken: order.order.makerToken,
+    takerToken: order.order.takerToken,
+    orderFeeSide: order.order.feeSide,
+    orderFeeBps: order.order.feeBps,
+    preview: previewReady ? previewQuery.data : undefined,
+  });
+  const feeAppliesToTakerReceive = feeView.payer === "taker";
+  const youReceiveNet = formatBalance(feeView.netReceive, baseDecimals);
+  // Case B fee is in the makerToken, Case A fee in the takerToken.
+  const youReceiveFee = formatBalance(
+    feeView.feeAmount,
+    feeAppliesToTakerReceive ? baseDecimals : quoteDecimals,
+  );
+  const feeEstimateSuffix =
+    feeView.source === "estimate" ? ` ${t("trade.fillModal.feeEstimate")}` : "";
   const feeBpsForLabel = order.order.feeBps;
   const feeBpsDisplay = (feeBpsForLabel / 100).toLocaleString("en-US", {
     maximumFractionDigits: 2,
@@ -593,9 +625,28 @@ export function FillModal({
   const priceDeviation = deviationRef
     ? deviationWarning(orderUnitPrice, deviationRef.price)
     : null;
+  // Word the warning from the TAKER's side (Alex 2026-12-23): buying above
+  // the reference = paying over market, selling below = selling under
+  // market; buying far below / selling far above just asks "is this the
+  // price you intended?" (most likely the block owner's typo).
+  const deviationKind = priceDeviation
+    ? takerDeviationKind(makerSellsBase, priceDeviation)
+    : null;
+  const deviationKey =
+    deviationKind === "buyAbove"
+      ? "trade.fillModal.deviationWarnAbove"
+      : deviationKind === "sellBelow"
+      ? "trade.fillModal.deviationWarnBelow"
+      : priceDeviation?.above
+      ? "trade.fillModal.deviationWarnFarAbove"
+      : "trade.fillModal.deviationWarnFarBelow";
 
-  const notSelf =
-    account && order.order.maker.toLowerCase() !== account.toLowerCase();
+  // Own order: only when a CONNECTED wallet is the maker. With no wallet
+  // there is no "self" (the old `account && …` was undefined → falsy and
+  // showed "can't fill your own order" on every block; Alex 2026-12-23).
+  const isOwnOrder =
+    Boolean(account) &&
+    order.order.maker.toLowerCase() === (account ?? "").toLowerCase();
   // onSupportedChain must reflect the wallet's REAL chain: dexAddress is keyed
   // off the clamped useChainId (mainnet even on Polygon), so without the
   // wrong-network check a taker on Polygon could try to fill (tester E-04).
@@ -917,7 +968,7 @@ export function FillModal({
     isAlreadyDone ||
     !account ||
     !onSupportedChain ||
-    !notSelf ||
+    isOwnOrder ||
     !hasMakerPermit ||
     previewBlocking ||
     // H-05: invalid / out-of-range / dust fill size blocks Fill (but never
@@ -954,7 +1005,12 @@ export function FillModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-full md:max-w-[480px] max-h-[92vh] overflow-y-auto bg-bg-soft border border-line rounded-t-2xl md:rounded-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("trade.fillModal.title")}
+        className="w-full md:max-w-[480px] max-h-[92vh] overflow-y-auto bg-bg-soft border border-line rounded-t-2xl md:rounded-2xl"
+      >
         <header className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="text-[14px] font-medium uppercase tracking-[0.14em]">
             {t("trade.fillModal.title")}
@@ -1007,11 +1063,7 @@ export function FillModal({
           {priceDeviation && deviationRef ? (
             <div className="px-3 py-2.5 rounded-md border border-amber-500/40 bg-amber-500/[0.06] text-[12px] text-amber-300 leading-relaxed">
               <div>
-                {t(
-                  priceDeviation.above
-                    ? "trade.fillModal.deviationWarnAbove"
-                    : "trade.fillModal.deviationWarnBelow",
-                )
+                {t(deviationKey)
                   .replace("{pct}", String(priceDeviation.pct))
                   .replace("{ref}", formatPrice(deviationRef.price))}
               </div>
@@ -1103,6 +1155,7 @@ export function FillModal({
           {feeAppliesToTakerReceive ? (
             <>
               <Row
+                testId="fill-receive-gross"
                 label={t("trade.fillModal.youReceiveGross")}
                 value={
                   <span className="font-mono tnum text-fg-dim">
@@ -1111,6 +1164,7 @@ export function FillModal({
                 }
               />
               <Row
+                testId="fill-fee-row"
                 label={t("trade.fillModal.protocolFee").replace(
                   "{bps}",
                   feeBpsDisplay,
@@ -1118,10 +1172,12 @@ export function FillModal({
                 value={
                   <span className="font-mono tnum text-fg-dim">
                     −{youReceiveFee} {youReceiveSym}
+                    {feeEstimateSuffix}
                   </span>
                 }
               />
               <Row
+                testId="fill-receive"
                 label={t("trade.fillModal.youReceiveNet")}
                 value={
                   <span className="font-mono tnum text-buy">
@@ -1133,6 +1189,7 @@ export function FillModal({
             </>
           ) : (
             <Row
+              testId="fill-receive"
               label={t("trade.fillModal.youReceive")}
               value={
                 <span className="font-mono tnum text-buy">
@@ -1151,6 +1208,29 @@ export function FillModal({
             }
             emphasis
           />
+          {feeView.payer === "maker" ? (
+            // Case A: the seller (maker) pays the fee out of their proceeds.
+            // Shown so the taker sees the 10% exists and that it does NOT
+            // reduce what they receive or raise what they pay.
+            <div className="space-y-1">
+              <Row
+                testId="fill-fee-row"
+                label={t("trade.fillModal.protocolFeeSeller").replace(
+                  "{bps}",
+                  feeBpsDisplay,
+                )}
+                value={
+                  <span className="font-mono tnum text-fg-dim">
+                    {youReceiveFee} {youPaySym}
+                    {feeEstimateSuffix}
+                  </span>
+                }
+              />
+              <p className="text-[11px] text-fg-faint leading-relaxed">
+                {t("trade.fillModal.feeFromSeller").replace("{symbol}", youPaySym)}
+              </p>
+            </div>
+          ) : null}
           <Row
             label={t("trade.fillModal.orderStatus")}
             value={
@@ -1160,7 +1240,7 @@ export function FillModal({
             }
           />
 
-          {!notSelf ? (
+          {isOwnOrder ? (
             <Note kind="warn">{t("trade.fillModal.cantFillOwn")}</Note>
           ) : null}
           {!hasMakerPermit ? (
@@ -1251,13 +1331,15 @@ function Row({
   label,
   value,
   emphasis,
+  testId,
 }: {
   label: string;
   value: React.ReactNode;
   emphasis?: boolean;
+  testId?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex items-center justify-between gap-3" data-testid={testId}>
       <span className={emphasis ? "text-fg-dim" : "text-fg-faint"}>{label}</span>
       <span className={emphasis ? "text-fg" : "text-fg-dim"}>{value}</span>
     </div>

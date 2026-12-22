@@ -334,8 +334,13 @@ export function BlockMarket({ pair }: { pair: Pair }) {
         />
       </div>
 
-      {/* Toolbar: sort / filters / post */}
-      <div className="flex items-center gap-2 px-3 sm:px-6 pt-3 overflow-x-auto md:flex-wrap [scrollbar-width:none]">
+      {/* Toolbar: sort / filters / post. Wraps on every width so all three
+          controls stay on screen at 390px (no sideways swipe; Alex
+          2026-12-23). The post button is fixed-position on mobile. */}
+      <div
+        data-testid="block-toolbar"
+        className="flex flex-wrap items-center gap-2 px-3 sm:px-6 pt-3"
+      >
         <label className="flex shrink-0 items-center gap-2 h-9 px-2.5 rounded-lg border border-line bg-bg-soft text-[12px] text-fg-dim">
           {t("blockMarket.sort.label")}
           <select
@@ -539,7 +544,7 @@ function SummaryCell({
   const colour = tone === "sell" ? "text-sell" : tone === "buy" ? "text-buy" : "text-fg";
   return (
     <div className="bg-bg-soft px-3 md:px-4 py-2.5">
-      <div className="text-[10px] uppercase tracking-[0.14em] text-fg-faint truncate">
+      <div className="text-[10px] uppercase tracking-[0.1em] md:tracking-[0.14em] leading-snug text-fg-faint break-words">
         {label}
       </div>
       <div className={`mt-1 font-mono tnum text-[15px] md:text-[18px] ${colour}`}>
