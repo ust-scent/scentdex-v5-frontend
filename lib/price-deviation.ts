@@ -69,3 +69,24 @@ export function deviationWarning(
   if (Math.abs(dev) < PRICE_DEVIATION_WARN_THRESHOLD) return null;
   return { pct: Math.round(Math.abs(dev) * 100), above: dev > 0 };
 }
+
+/**
+ * Which ±30% warning the TAKER sees in the fill modal (Alex 2026-12-23).
+ * The direction only means "bad deal" from the taker's own side:
+ *   - buying the base above the reference  → overpaying ("buyAbove")
+ *   - selling the base below the reference → underselling ("sellBelow")
+ *   - buying far below / selling far above → not a loss for the taker,
+ *     but still far from the reference and most likely a typo by the
+ *     block's owner — "check it's intended" ("farFromRef")
+ * `takerBuysBase` is true when the order's maker sells the base token.
+ */
+export type TakerDeviationKind = "buyAbove" | "sellBelow" | "farFromRef";
+
+export function takerDeviationKind(
+  takerBuysBase: boolean,
+  warning: DeviationWarning,
+): TakerDeviationKind {
+  if (takerBuysBase && warning.above) return "buyAbove";
+  if (!takerBuysBase && !warning.above) return "sellBelow";
+  return "farFromRef";
+}
