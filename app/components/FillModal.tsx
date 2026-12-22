@@ -917,7 +917,7 @@ export function FillModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-full md:max-w-[480px] bg-bg-soft border border-line rounded-t-2xl md:rounded-2xl overflow-hidden">
+      <div className="w-full md:max-w-[480px] max-h-[92vh] overflow-y-auto bg-bg-soft border border-line rounded-t-2xl md:rounded-2xl">
         <header className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="text-[14px] font-medium uppercase tracking-[0.14em]">
             {t("trade.fillModal.title")}
@@ -1013,6 +1013,29 @@ export function FillModal({
               >
                 {t("trade.fillModal.fillAmountMax")}
               </button>
+            </div>
+            {/* Quick sizes (block market, 2026-12-23): a share of what is
+                still left on this order. Same bigint maths as Max, so the
+                value round-trips through computeFill unchanged. */}
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              {[25, 50, 75].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() =>
+                    setFillInput(
+                      formatUnits(
+                        (remainingMaker * BigInt(pct)) / 100n,
+                        baseDecimals,
+                      ),
+                    )
+                  }
+                  disabled={isAlreadyDone || (phase !== "idle" && phase !== "error")}
+                  className="py-1 rounded border border-line text-[11px] text-fg-dim hover:text-fg hover:border-line-strong transition-colors disabled:opacity-50"
+                >
+                  {pct}%
+                </button>
+              ))}
             </div>
             <div className="mt-1 text-[11px] text-fg-faint">
               {t("trade.fillModal.partialHint")}

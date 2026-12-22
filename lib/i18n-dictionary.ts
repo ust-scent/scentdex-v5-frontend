@@ -435,6 +435,52 @@ export type Dictionary = {
   "activeOffers.empty.title": string;
   "activeOffers.empty.body": string;
 
+  // Block market (SCENT pairs, 2026-12-23)
+  "blockMarket.sort.label": string;
+  "blockMarket.sort.best": string;
+  "blockMarket.sort.qty": string;
+  "blockMarket.sort.new": string;
+  "blockMarket.filter.minQty": string;
+  "blockMarket.filter.minQtyAny": string;
+  "blockMarket.filter.hideFar": string;
+  "blockMarket.post": string;
+  "blockMarket.post.title": string;
+  "blockMarket.side.wantBuy": string;
+  "blockMarket.side.wantSell": string;
+  "blockMarket.stats.cheapestSeller": string;
+  "blockMarket.stats.highestBuyer": string;
+  "blockMarket.stats.blocks": string;
+  "blockMarket.zone.sellTitle": string;
+  "blockMarket.zone.sellHint": string;
+  "blockMarket.zone.buyTitle": string;
+  "blockMarket.zone.buyHint": string;
+  "blockMarket.zone.count": string;
+  "blockMarket.pill.selling": string;
+  "blockMarket.pill.buying": string;
+  "blockMarket.card.unit": string;
+  "blockMarket.card.selling": string;
+  "blockMarket.card.buying": string;
+  "blockMarket.card.total": string;
+  "blockMarket.card.best": string;
+  "blockMarket.card.vsMarket": string;
+  "blockMarket.card.cancelsOften": string;
+  "blockMarket.card.taken": string;
+  "blockMarket.card.you": string;
+  "blockMarket.card.left": string;
+  "blockMarket.card.ctaBuy": string;
+  "blockMarket.card.ctaSell": string;
+  "blockMarket.card.ctaYours": string;
+  "blockMarket.empty.sellers": string;
+  "blockMarket.empty.buyers": string;
+  "blockMarket.empty.cta": string;
+  "blockMarket.recent.title": string;
+  "blockMarket.recent.bought": string;
+  "blockMarket.recent.sold": string;
+  "blockMarket.recent.empty": string;
+  "blockMarket.own.title": string;
+  "blockMarket.own.body": string;
+  "blockMarket.close": string;
+
   // FAQ page
   "faq.page.title": string;
   "faq.notFilled.title": string;
@@ -955,6 +1001,51 @@ const en: Dictionary = {
   "activeOffers.empty.title": "No active offers yet.",
   "activeOffers.empty.body":
     "Place an order to start the market, or check back in a moment.",
+
+  "blockMarket.sort.label": "Sort",
+  "blockMarket.sort.best": "Best price first",
+  "blockMarket.sort.qty": "Largest quantity",
+  "blockMarket.sort.new": "Newest",
+  "blockMarket.filter.minQty": "Need at least",
+  "blockMarket.filter.minQtyAny": "any",
+  "blockMarket.filter.hideFar": "Hide ±30% off market",
+  "blockMarket.post": "Post my block",
+  "blockMarket.post.title": "Post my block",
+  "blockMarket.side.wantBuy": "I want to buy {base}",
+  "blockMarket.side.wantSell": "I want to sell {base}",
+  "blockMarket.stats.cheapestSeller": "Cheapest seller",
+  "blockMarket.stats.highestBuyer": "Highest buyer",
+  "blockMarket.stats.blocks": "Blocks on field",
+  "blockMarket.zone.sellTitle": "People selling {base}",
+  "blockMarket.zone.sellHint": "Pick a block to buy {base} from it. You can take part of a block.",
+  "blockMarket.zone.buyTitle": "People buying {base}",
+  "blockMarket.zone.buyHint": "Pick a block to sell your {base} into it. You can fill part of a block.",
+  "blockMarket.zone.count": "{n} blocks · {qty} {base}",
+  "blockMarket.pill.selling": "SELLING",
+  "blockMarket.pill.buying": "BUYING",
+  "blockMarket.card.unit": "1 {base} =",
+  "blockMarket.card.selling": "Selling",
+  "blockMarket.card.buying": "Buying",
+  "blockMarket.card.total": "Total",
+  "blockMarket.card.best": "★ Best price",
+  "blockMarket.card.vsMarket": "{sign}{pct}% vs market",
+  "blockMarket.card.cancelsOften": "⚠ cancels often",
+  "blockMarket.card.taken": "{pct}% taken",
+  "blockMarket.card.you": "you",
+  "blockMarket.card.left": "{t} left",
+  "blockMarket.card.ctaBuy": "Buy",
+  "blockMarket.card.ctaSell": "Sell",
+  "blockMarket.card.ctaYours": "Yours",
+  "blockMarket.empty.sellers": "No sellers match these filters.",
+  "blockMarket.empty.buyers": "No buyers match these filters.",
+  "blockMarket.empty.cta": "Be the first — post a block.",
+  "blockMarket.recent.title": "Recent matches",
+  "blockMarket.recent.bought": "BOUGHT",
+  "blockMarket.recent.sold": "SOLD",
+  "blockMarket.recent.empty": "No matches yet.",
+  "blockMarket.own.title": "Your block",
+  "blockMarket.own.body": "This is your block. Others see it on the field and can take all or part of it until it expires ({exp}).",
+  "blockMarket.close": "Close",
 
   "faq.page.title": "FAQ",
   "faq.notFilled.title": "Why isn't my order filled?",
@@ -1479,6 +1570,51 @@ const ja: Dictionary = {
   "activeOffers.empty.title": "公開中のオファーはまだありません。",
   "activeOffers.empty.body":
     "注文を出して市場を立ち上げるか、しばらくしてから再度ご確認ください。",
+
+  "blockMarket.sort.label": "並び順",
+  "blockMarket.sort.best": "いい値段から",
+  "blockMarket.sort.qty": "数量が多い順",
+  "blockMarket.sort.new": "新しい順",
+  "blockMarket.filter.minQty": "最低",
+  "blockMarket.filter.minQtyAny": "指定なし",
+  "blockMarket.filter.hideFar": "相場から±30%以上を隠す",
+  "blockMarket.post": "自分のブロックを出す",
+  "blockMarket.post.title": "自分のブロックを出す",
+  "blockMarket.side.wantBuy": "{base} を買いたい",
+  "blockMarket.side.wantSell": "{base} を売りたい",
+  "blockMarket.stats.cheapestSeller": "一番安い売り手",
+  "blockMarket.stats.highestBuyer": "一番高い買い手",
+  "blockMarket.stats.blocks": "場のブロック数",
+  "blockMarket.zone.sellTitle": "{base} を売っている人",
+  "blockMarket.zone.sellHint": "ブロックを選んで {base} を買えます。一部だけ買うこともできます。",
+  "blockMarket.zone.buyTitle": "{base} を買っている人",
+  "blockMarket.zone.buyHint": "ブロックを選んで手持ちの {base} を売れます。一部だけ売ることもできます。",
+  "blockMarket.zone.count": "{n} ブロック · {qty} {base}",
+  "blockMarket.pill.selling": "売り",
+  "blockMarket.pill.buying": "買い",
+  "blockMarket.card.unit": "1 {base} =",
+  "blockMarket.card.selling": "売りたい数",
+  "blockMarket.card.buying": "買いたい数",
+  "blockMarket.card.total": "合計",
+  "blockMarket.card.best": "★ 一番いい値段",
+  "blockMarket.card.vsMarket": "相場から {sign}{pct}%",
+  "blockMarket.card.cancelsOften": "⚠ よく取り消す人",
+  "blockMarket.card.taken": "{pct}% 取られ済み",
+  "blockMarket.card.you": "あなた",
+  "blockMarket.card.left": "残り {t}",
+  "blockMarket.card.ctaBuy": "買う",
+  "blockMarket.card.ctaSell": "売る",
+  "blockMarket.card.ctaYours": "自分",
+  "blockMarket.empty.sellers": "条件に合う売り手はいません。",
+  "blockMarket.empty.buyers": "条件に合う買い手はいません。",
+  "blockMarket.empty.cta": "最初のブロックを出してみましょう。",
+  "blockMarket.recent.title": "最近の約定",
+  "blockMarket.recent.bought": "買い",
+  "blockMarket.recent.sold": "売り",
+  "blockMarket.recent.empty": "まだ約定はありません。",
+  "blockMarket.own.title": "あなたのブロック",
+  "blockMarket.own.body": "これはあなたのブロックです。期限（{exp}）まで、ほかの人が全部または一部を取れます。",
+  "blockMarket.close": "閉じる",
 
   "faq.page.title": "よくある質問",
   "faq.notFilled.title": "注文が約定しないのはなぜですか?",

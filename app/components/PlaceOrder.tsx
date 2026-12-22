@@ -56,9 +56,26 @@ type ExpiryChoice = "1d" | "1w" | "1mo" | "1y";
 
 const DEFAULT_EXPIRY: ExpiryChoice = "1mo";
 
-export function PlaceOrder({ pair }: { pair: Pair }) {
+export function PlaceOrder({
+  pair,
+  initialSide = "sell",
+  embedded = false,
+  onPosted,
+}: {
+  pair: Pair;
+  /** Side preselected on mount (block market opens the form per side). */
+  initialSide?: Side;
+  /**
+   * Rendered inside the block market's "Post my block" modal: the modal
+   * supplies its own title bar, so the panel header and outer frame are
+   * dropped. Signing / posting logic is identical either way.
+   */
+  embedded?: boolean;
+  /** Fired after the order was accepted by POST /api/orders. */
+  onPosted?: () => void;
+}) {
   const t = useTranslator();
-  const [side, setSide] = useState<Side>("sell");
+  const [side, setSide] = useState<Side>(initialSide);
   /** Unit price the maker wants, expressed as quote per 1 base. */
   const [unitPrice, setUnitPrice] = useState("");
   /**
@@ -592,6 +609,7 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
       }
 
       setLastResult({ ok: true, signature });
+      onPosted?.();
       setModalOpen(false);
       setSize("");
       setUnitPrice("");
@@ -629,17 +647,25 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
       : null;
 
   return (
-    <section className="bg-bg-soft border border-line rounded-lg overflow-hidden flex flex-col">
-      <header className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <h2 className="text-[11px] uppercase tracking-[0.18em] text-fg-faint">
-          {t("trade.placeOrder.title")}
-        </h2>
-        <div className="flex items-center gap-1 text-[11px] font-mono text-fg-faint">
-          <kbd className="px-1.5 py-0.5 border border-line rounded">B</kbd>
-          <span className="text-fg-faint">/</span>
-          <kbd className="px-1.5 py-0.5 border border-line rounded">S</kbd>
-        </div>
-      </header>
+    <section
+      className={
+        embedded
+          ? "flex flex-col"
+          : "bg-bg-soft border border-line rounded-lg overflow-hidden flex flex-col"
+      }
+    >
+      {embedded ? null : (
+        <header className="flex items-center justify-between px-4 py-3 border-b border-line">
+          <h2 className="text-[11px] uppercase tracking-[0.18em] text-fg-faint">
+            {t("trade.placeOrder.title")}
+          </h2>
+          <div className="flex items-center gap-1 text-[11px] font-mono text-fg-faint">
+            <kbd className="px-1.5 py-0.5 border border-line rounded">B</kbd>
+            <span className="text-fg-faint">/</span>
+            <kbd className="px-1.5 py-0.5 border border-line rounded">S</kbd>
+          </div>
+        </header>
+      )}
 
       <div className="p-4 flex flex-col gap-4 flex-1">
         {/* Wallet balances for the current pair */}

@@ -432,7 +432,7 @@ const CANCEL_TYPES = {
  *    only flips our DB row; the signature stays valid on-chain until
  *    expiry. The label and hint say so plainly.
  */
-function CancelButton({
+export function CancelButton({
   order,
   onChanged,
   block,
