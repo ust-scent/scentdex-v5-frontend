@@ -318,3 +318,86 @@ function chainAddr(token: Token, chainId: number): Address {
   }
   return addr;
 }
+
+/**
+ * Block-market builder (SCENT pairs, Alex 2026-12-23: "1 SCENT を 100 円で
+ * 30 枚買いたい"). Both sides are entered the same way — a unit price
+ * (quote per 1 base) and a QUANTITY OF BASE — instead of a quote budget on
+ * the buy side.
+ *
+ *   - SELL: identical to `buildAmounts` (size is already base there).
+ *   - BUY:  takerAmount = qty, exact (parseUnits of the typed base amount;
+ *           more fraction digits than the base token has → null, never a
+ *           silent rounding of what the user receives).
+ *           makerAmount = qty × price in quote units, computed in bigint,
+ *           rounded half-up — the same rounding `buildAmounts` uses for the
+ *           sell side's derived counter-amount. Zero after rounding → null
+ *           (dust order the contract would refuse).
+ */
+export function buildAmountsByBaseQty({
+  side,
+  base,
+  quote,
+  qty,
+  unitPrice,
+  chainId,
+}: {
+  side: "buy" | "sell";
+  base: Token;
+  quote: Token;
+  /** Base quantity, decimal string. */
+  qty: string;
+  /** Quote per 1 base, decimal string. */
+  unitPrice: string;
+  chainId: number;
+}): {
+  makerToken: Address;
+  takerToken: Address;
+  makerAmount: bigint;
+  takerAmount: bigint;
+} | null {
+  if (side === "sell") {
+    return buildAmounts({ side, base, quote, size: qty, unitPrice, chainId });
+  }
+  if (!base.addresses[chainId] || !quote.addresses[chainId]) return null;
+  const qtyFrac = toFraction(qty);
+  const priceFrac = toFraction(unitPrice);
+  if (qtyFrac === null || priceFrac === null) return null;
+  if (qtyFrac.num === 0n || priceFrac.num === 0n) return null;
+  if (qtyFrac.scale > base.decimals) return null;
+
+  const takerAmount = qtyFrac.num * pow10(base.decimals - qtyFrac.scale);
+  const makerAmount = roundDiv(
+    qtyFrac.num * priceFrac.num * pow10(quote.decimals),
+    pow10(qtyFrac.scale + priceFrac.scale),
+  );
+  if (makerAmount === 0n || takerAmount === 0n) return null;
+  return {
+    makerToken: chainAddr(quote, chainId),
+    takerToken: chainAddr(base, chainId),
+    makerAmount,
+    takerAmount,
+  };
+}
+
+/**
+ * Largest base quantity (in base wei, floored) whose BUY-block cost at
+ * `unitPrice` fits in `budget` quote wei. Used by the % buttons of the
+ * block-market post form (a share of the quote balance → a base quantity).
+ * Because the qty is floored, buildAmountsByBaseQty's half-up rounded cost
+ * for it can never exceed the budget.
+ */
+export function maxBaseForBudget(
+  budget: bigint,
+  unitPrice: string,
+  baseDecimals: number,
+  quoteDecimals: number,
+): bigint {
+  const p = toFraction(unitPrice);
+  if (p === null || p.num === 0n || budget <= 0n) return 0n;
+  // qty_wei = budget × 10^baseDec × 10^priceScale / (priceNum × 10^quoteDec)
+  return (
+    (budget * pow10(baseDecimals) * pow10(p.scale)) /
+    (p.num * pow10(quoteDecimals))
+  );
+}

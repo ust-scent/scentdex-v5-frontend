@@ -480,6 +480,16 @@ export type Dictionary = {
   "blockMarket.own.title": string;
   "blockMarket.own.body": string;
   "blockMarket.close": string;
+  "trade.fillModal.qtyBuyQuestion": string;
+  "trade.fillModal.qtySellQuestion": string;
+  "trade.fillModal.qtyRange": string;
+  "trade.fillModal.qtyTooSmall": string;
+  "trade.placeOrder.qtyBuyQuestion": string;
+  "trade.placeOrder.qtySellQuestion": string;
+  "trade.placeOrder.enterQty": string;
+  "trade.placeOrder.qtyTooSmall": string;
+  "trade.placeOrder.buyCost": string;
+  "blockMarket.post.previewTitle": string;
 
   // FAQ page
   "faq.page.title": string;
@@ -1046,6 +1056,16 @@ const en: Dictionary = {
   "blockMarket.own.title": "Your block",
   "blockMarket.own.body": "This is your block. Others see it on the field and can take all or part of it until it expires ({exp}).",
   "blockMarket.close": "Close",
+  "trade.fillModal.qtyBuyQuestion": "How many {base} to buy?",
+  "trade.fillModal.qtySellQuestion": "How many {base} to sell?",
+  "trade.fillModal.qtyRange": "Enter an amount above 0 and up to {max} {symbol}.",
+  "trade.fillModal.qtyTooSmall": "This amount is too small to settle — the payment side rounds to zero.",
+  "trade.placeOrder.qtyBuyQuestion": "How many {base} do you want to buy?",
+  "trade.placeOrder.qtySellQuestion": "How many {base} do you want to sell?",
+  "trade.placeOrder.enterQty": "Enter an amount",
+  "trade.placeOrder.qtyTooSmall": "Amount too small",
+  "trade.placeOrder.buyCost": "You pay when fully taken",
+  "blockMarket.post.previewTitle": "How your block will look on the field",
 
   "faq.page.title": "FAQ",
   "faq.notFilled.title": "Why isn't my order filled?",
@@ -1573,9 +1593,9 @@ const ja: Dictionary = {
 
   "blockMarket.sort.label": "並び順",
   "blockMarket.sort.best": "いい値段から",
-  "blockMarket.sort.qty": "数量が多い順",
+  "blockMarket.sort.qty": "枚数が多い順",
   "blockMarket.sort.new": "新しい順",
-  "blockMarket.filter.minQty": "最低",
+  "blockMarket.filter.minQty": "最低枚数",
   "blockMarket.filter.minQtyAny": "指定なし",
   "blockMarket.filter.hideFar": "相場から±30%以上を隠す",
   "blockMarket.post": "自分のブロックを出す",
@@ -1593,8 +1613,8 @@ const ja: Dictionary = {
   "blockMarket.pill.selling": "売り",
   "blockMarket.pill.buying": "買い",
   "blockMarket.card.unit": "1 {base} =",
-  "blockMarket.card.selling": "売りたい数",
-  "blockMarket.card.buying": "買いたい数",
+  "blockMarket.card.selling": "売りたい枚数",
+  "blockMarket.card.buying": "買いたい枚数",
   "blockMarket.card.total": "合計",
   "blockMarket.card.best": "★ 一番いい値段",
   "blockMarket.card.vsMarket": "相場から {sign}{pct}%",
@@ -1615,6 +1635,16 @@ const ja: Dictionary = {
   "blockMarket.own.title": "あなたのブロック",
   "blockMarket.own.body": "これはあなたのブロックです。期限（{exp}）まで、ほかの人が全部または一部を取れます。",
   "blockMarket.close": "閉じる",
+  "trade.fillModal.qtyBuyQuestion": "何枚買う？",
+  "trade.fillModal.qtySellQuestion": "何枚売る？",
+  "trade.fillModal.qtyRange": "0 より大きく {max} {symbol} 以下の枚数を入力してください。",
+  "trade.fillModal.qtyTooSmall": "枚数が少なすぎて決済できません（支払側が 0 に丸められます）。",
+  "trade.placeOrder.qtyBuyQuestion": "{base} を何枚買いたい？",
+  "trade.placeOrder.qtySellQuestion": "{base} を何枚売りたい？",
+  "trade.placeOrder.enterQty": "枚数を入力",
+  "trade.placeOrder.qtyTooSmall": "枚数が少なすぎます",
+  "trade.placeOrder.buyCost": "全部約定したときの支払額",
+  "blockMarket.post.previewTitle": "場ではこう見えます",
 
   "faq.page.title": "よくある質問",
   "faq.notFilled.title": "注文が約定しないのはなぜですか?",

@@ -21,7 +21,7 @@
 
 import { CancelButton } from "@/app/components/BottomTabs";
 import { FillModal, type FillOrder } from "@/app/components/FillModal";
-import { PlaceOrder } from "@/app/components/PlaceOrder";
+import { PlaceOrder, type ExpiryChoice } from "@/app/components/PlaceOrder";
 import { formatTokenTotal } from "@/lib/format-amount";
 import { formatPrice } from "@/lib/format-price";
 import { useFillEvents } from "@/lib/hooks/useFillEvents";
@@ -66,6 +66,37 @@ type Block = {
 };
 
 const POLL_MS = 3000;
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const EXPIRY_SECONDS: Record<ExpiryChoice, number> = {
+  "1d": 86_400,
+  "1w": 7 * 86_400,
+  "1mo": 30 * 86_400,
+  "1y": 365 * 86_400,
+};
+/** Placeholder order for the post-form preview card (never filled/sent). */
+const PREVIEW_ORDER = {
+  orderHash: "0x",
+  pair: "",
+  chainId: 0,
+  status: "open",
+  filledMakerAmount: "0",
+  filledTakerAmount: "0",
+  createdAt: 0,
+  signature: "0x",
+  order: {
+    maker: ZERO_ADDRESS,
+    makerToken: ZERO_ADDRESS,
+    takerToken: ZERO_ADDRESS,
+    makerAmount: "0",
+    takerAmount: "0",
+    expiry: "0",
+    nonce: "0",
+    salt: "0x",
+    feeSide: ZERO_ADDRESS,
+    feeBps: 0,
+  },
+} as const satisfies ApiOrder;
 
 export function BlockMarket({ pair }: { pair: Pair }) {
   const t = useTranslator();
@@ -452,7 +483,41 @@ export function BlockMarket({ pair }: { pair: Pair }) {
             pair={pair}
             initialSide={postSide}
             embedded
+            qtyMode
             onPosted={refresh}
+            renderPreview={(p) => (
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.14em] text-fg-faint mb-2">
+                  {t("blockMarket.post.previewTitle")}
+                </div>
+                <div className="flex justify-center" data-testid="post-preview">
+                  <div className="w-[200px] pointer-events-none">
+                    <BlockCard
+                      block={{
+                        apiOrder: PREVIEW_ORDER,
+                        side: p.side,
+                        price: p.price,
+                        remaining: p.qty,
+                        remainingQuote: p.quoteTotal,
+                        takenPct: 0,
+                        createdAtMs: now,
+                        expiryMs: now + EXPIRY_SECONDS[p.expiry] * 1000,
+                        maker: (account ?? ZERO_ADDRESS) as Address,
+                      }}
+                      pair={pair}
+                      own
+                      best={false}
+                      deviation={null}
+                      cancelsOften={false}
+                      totalText={formatTokenTotal(p.quoteTotal, quoteDecimals, quoteFraction)}
+                      now={now}
+                      t={t}
+                      onClick={() => undefined}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           />
         </Dialog>
       ) : null}

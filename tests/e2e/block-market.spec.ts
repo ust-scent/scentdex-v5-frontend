@@ -146,21 +146,50 @@ test.describe.serial("block market", () => {
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-desktop.png`, fullPage: true });
 
     // Filter: need at least 100 SCENT → sellers 1000 & 250 remain.
-    await page.getByLabel("最低").fill("100");
+    await page.getByLabel("最低枚数").fill("100");
     await expect(sellZone.getByTestId("block-card")).toHaveCount(2);
-    await page.getByLabel("最低").fill("");
+    await page.getByLabel("最低枚数").fill("");
 
     // Card → existing FillModal with quick sizes.
     await sellZone.getByTestId("block-card").first().click();
-    await expect(page.getByText("約定する数量")).toBeVisible();
+    // Sell block → "何枚買う？" in SCENT.
+    await expect(page.getByLabel("何枚買う？")).toHaveValue("1000");
+    await expect(page.getByText("1 SCENT = 200 JPYC")).toBeVisible();
     await page.getByRole("button", { name: "50%" }).click();
-    await expect(page.getByLabel("約定する数量")).toHaveValue("500");
+    await expect(page.getByLabel("何枚買う？")).toHaveValue("500");
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-fill-modal.png` });
     await page.getByLabel("close").click();
 
-    // Post my block → PlaceOrder in a modal.
+    // Buy block (40 SCENT @ 195) → "何枚売る？" in SCENT, JPYC received.
+    await buyZone.getByTestId("block-card").first().click();
+    const sellQty = page.getByLabel("何枚売る？");
+    await expect(sellQty).toHaveValue("40");
+    await expect(page.getByText("1 SCENT = 195 JPYC")).toBeVisible();
+    await page.getByRole("button", { name: "25%" }).click();
+    await expect(sellQty).toHaveValue("10");
+    await expect(page.getByText("1,950 JPYC")).toBeVisible(); // received
+    await expect(page.locator("div.fixed").getByText("10 SCENT", { exact: true })).toBeVisible(); // paid
+    await sellQty.fill("41");
+    await expect(page.getByText(/0 より大きく 40 SCENT 以下の枚数/)).toBeVisible();
+    await sellQty.fill("12.5");
+    await expect(page.getByText("2,437.5 JPYC")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/scent-jpyc-fill-buy-block.png` });
+    await page.getByLabel("close").click();
+
+    // Post my block → buy side is "price + how many SCENT", with preview.
     await page.getByRole("button", { name: /自分のブロックを出す/ }).click();
-    await expect(page.getByRole("dialog", { name: "自分のブロックを出す" })).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "自分のブロックを出す" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "SCENT を買う" }).click();
+    await expect(dialog.getByText("SCENT を何枚買いたい？")).toBeVisible();
+    const inputs = dialog.locator("input[inputmode='decimal']");
+    await inputs.nth(0).fill("30");
+    await inputs.nth(1).fill("100");
+    const preview = dialog.getByTestId("post-preview");
+    await expect(preview).toContainText("30 SCENT");
+    await expect(preview).toContainText("3,000 JPYC");
+    await expect(preview).toContainText("買いたい枚数");
+    await expect(dialog.getByText("全部約定したときの支払額")).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-post-modal.png` });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "自分のブロックを出す" })).toHaveCount(0);
@@ -182,7 +211,7 @@ test.describe.serial("block market", () => {
     await expect(post).toBeInViewport();
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-390-viewport.png` });
     await page.getByTestId("zone-buy").getByTestId("block-card").first().click();
-    await expect(page.getByText("約定する数量")).toBeVisible();
+    await expect(page.getByLabel("何枚売る？")).toHaveValue("40");
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-390-fill-modal.png` });
     await page.getByLabel("close").click();
     await post.click();
