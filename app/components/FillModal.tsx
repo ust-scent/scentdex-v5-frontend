@@ -1083,7 +1083,7 @@ export function FillModal({
               ))}
             </div>
             <div className="mt-1 text-[11px] text-fg-faint">
-              {t("trade.fillModal.partialHint")}
+              {t(blockMarket ? "trade.fillModal.partialHintField" : "trade.fillModal.partialHint")}
             </div>
           </div>
 

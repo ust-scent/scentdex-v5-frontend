@@ -490,6 +490,16 @@ export type Dictionary = {
   "trade.placeOrder.qtyTooSmall": string;
   "trade.placeOrder.buyCost": string;
   "blockMarket.post.previewTitle": string;
+  "trade.myOrders.amountFilledQty": string;
+  "trade.myOrders.amountQty": string;
+  "trade.history.amountQty": string;
+  "trade.myOrders.hideOnlyField": string;
+  "trade.myOrders.hideOnlyHintField": string;
+  "trade.myOrders.onchainNotCancelledTooltipField": string;
+  "trade.placeOrder.crossesFieldBuy": string;
+  "trade.placeOrder.crossesFieldSell": string;
+  "trade.placeOrder.orderPostedField": string;
+  "trade.fillModal.partialHintField": string;
 
   // FAQ page
   "faq.page.title": string;
@@ -1066,6 +1076,16 @@ const en: Dictionary = {
   "trade.placeOrder.qtyTooSmall": "Amount too small",
   "trade.placeOrder.buyCost": "You pay when fully taken",
   "blockMarket.post.previewTitle": "How your block will look on the field",
+  "trade.myOrders.amountFilledQty": "Amount / Filled",
+  "trade.myOrders.amountQty": "Amount",
+  "trade.history.amountQty": "Amount",
+  "trade.myOrders.hideOnlyField": "Remove from field only",
+  "trade.myOrders.hideOnlyHintField": "Free, but NOT a real cancel: the block leaves the field, yet your signature stays valid on-chain until expiry and anyone who already holds it can still fill it.",
+  "trade.myOrders.onchainNotCancelledTooltipField": "This block was only removed from the field. Its signature is still valid on-chain until expiry, so it can still be filled. Cancel it on-chain to make it permanently unfillable.",
+  "trade.placeOrder.crossesFieldBuy": "This buy price is at or above the cheapest seller on the field ({price}). It can be taken immediately at your price — taking that block now is faster. Based on every block on the field, including any hidden as unfillable.",
+  "trade.placeOrder.crossesFieldSell": "This sell price is at or below the highest buyer on the field ({price}). It can be taken immediately at your price — taking that block now is faster. Based on every block on the field, including any hidden as unfillable.",
+  "trade.placeOrder.orderPostedField": "Your block is on the field. Others will see it within a few seconds.",
+  "trade.fillModal.partialHintField": "You can fill part of this block. The rest stays on the field.",
 
   "faq.page.title": "FAQ",
   "faq.notFilled.title": "Why isn't my order filled?",
@@ -1645,6 +1665,16 @@ const ja: Dictionary = {
   "trade.placeOrder.qtyTooSmall": "枚数が少なすぎます",
   "trade.placeOrder.buyCost": "全部約定したときの支払額",
   "blockMarket.post.previewTitle": "場ではこう見えます",
+  "trade.myOrders.amountFilledQty": "枚数 / 約定済み",
+  "trade.myOrders.amountQty": "枚数",
+  "trade.history.amountQty": "枚数",
+  "trade.myOrders.hideOnlyField": "場から外すだけ",
+  "trade.myOrders.hideOnlyHintField": "無料ですが本当の取消ではありません。場からは消えますが、署名は期限までオンチェーンで有効なままで、署名を持っている人は約定できます。",
+  "trade.myOrders.onchainNotCancelledTooltipField": "このブロックは場から外しただけです。署名は期限までオンチェーンで有効なので、まだ約定される可能性があります。オンチェーンで取り消すと、二度と約定できなくなります。",
+  "trade.placeOrder.crossesFieldBuy": "この買い価格は場で一番安い売り手（{price}）以上です。この価格ですぐに約定される可能性があります。今すぐ取引したいなら、そのブロックを取る方が早いです。※場に出ている全ブロック（残高不足等で非表示のものを含む）に基づく警告です。",
+  "trade.placeOrder.crossesFieldSell": "この売り価格は場で一番高い買い手（{price}）以下です。この価格ですぐに約定される可能性があります。今すぐ取引したいなら、そのブロックを取る方が早いです。※場に出ている全ブロック（残高不足等で非表示のものを含む）に基づく警告です。",
+  "trade.placeOrder.orderPostedField": "場にブロックを出しました。数秒以内にほかの人にも表示されます。",
+  "trade.fillModal.partialHintField": "この注文は一部だけ約定できます。残りは場に残ります。",
 
   "faq.page.title": "よくある質問",
   "faq.notFilled.title": "注文が約定しないのはなぜですか?",

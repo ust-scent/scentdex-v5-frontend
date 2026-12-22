@@ -173,6 +173,8 @@ test.describe.serial("block market", () => {
     await expect(page.getByText(/0 より大きく 40 SCENT 以下の枚数/)).toBeVisible();
     await sellQty.fill("12.5");
     await expect(page.getByText("2,437.5 JPYC")).toBeVisible();
+    await expect(page.getByText("残りは場に残ります")).toBeVisible();
+    await expect(page.getByText(/板/)).toHaveCount(0);
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-fill-buy-block.png` });
     await page.getByLabel("close").click();
 
@@ -191,6 +193,10 @@ test.describe.serial("block market", () => {
     await expect(preview).toContainText("買いたい枚数");
     await expect(dialog.getByText("全部約定したときの支払額")).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/scent-jpyc-post-modal.png` });
+    // Crossing warning talks about the field, not the order book.
+    await inputs.nth(1).fill("250");
+    await expect(dialog.getByText(/場で一番安い売り手/)).toBeVisible();
+    await expect(page.getByText(/板/)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "自分のブロックを出す" })).toHaveCount(0);
   });

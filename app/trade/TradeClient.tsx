@@ -42,7 +42,7 @@ export function TradeClient({ initialLocale }: { initialLocale: SupportedLocale 
         )}
 
         <div className="px-3 sm:px-6 pb-6 sm:pb-8">
-          <BottomTabs />
+          <BottomTabs pair={pair} />
         </div>
       </div>
     </LocaleProvider>

@@ -325,9 +325,9 @@ export function PlaceOrder({
     const p = Number(unitPrice.replace(/[,\s]/g, ""));
     if (!Number.isFinite(p) || p <= 0) return null;
     if (side === "buy" && book.bestAsk !== null && p >= book.bestAsk)
-      return { key: "trade.placeOrder.crossesBookBuy" as const, at: book.bestAsk };
+      return { key: qtyMode ? ("trade.placeOrder.crossesFieldBuy" as const) : ("trade.placeOrder.crossesBookBuy" as const), at: book.bestAsk };
     if (side === "sell" && book.bestBid !== null && p <= book.bestBid)
-      return { key: "trade.placeOrder.crossesBookSell" as const, at: book.bestBid };
+      return { key: qtyMode ? ("trade.placeOrder.crossesFieldSell" as const) : ("trade.placeOrder.crossesBookSell" as const), at: book.bestBid };
     return null;
   })();
 
@@ -638,7 +638,7 @@ export function PlaceOrder({
         };
         setLastResult({
           ok: false,
-          error: `Order book rejected: ${error ?? `HTTP ${res.status}`}`,
+          error: `${qtyMode ? "Could not post the block" : "Order book rejected"}: ${error ?? `HTTP ${res.status}`}`,
         });
         return;
       }
@@ -890,7 +890,7 @@ export function PlaceOrder({
                 <span>{t("trade.placeOrder.orderPlacedHeader")}</span>
               </div>
               <div className="text-[12px] text-fg-dim mt-2 leading-relaxed">
-                {t("trade.placeOrder.orderPosted")}
+                {t(qtyMode ? "trade.placeOrder.orderPostedField" : "trade.placeOrder.orderPosted")}
               </div>
               <div className="text-[11px] text-fg-faint mt-1">
                 {t("trade.placeOrder.orderSigned")}{" "}
