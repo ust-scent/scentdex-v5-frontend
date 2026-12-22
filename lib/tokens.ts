@@ -355,3 +355,19 @@ export function feeConfig(pair: Pair, chainId: number): PairFeeConfig {
   }
   return { feeBps: 30, feeSide: pair.base };
 }
+
+/**
+ * Pairs shown as the "block market" on /trade (Alex 2026-12-23): every open
+ * order is one card — sellers on one side (cheapest first), buyers on the
+ * other (highest first) — instead of a price-ladder order book. Every other
+ * pair (SDT/WETH, the Sepolia SDO pairs, /sdt, /sdttest) keeps the classic
+ * order book unchanged.
+ */
+export const BLOCK_MARKET_PAIR_KEYS: readonly string[] = [
+  "SCENT/JPYC",
+  "SCENT/USDT",
+];
+
+export function isBlockMarketPair(pair: Pair): boolean {
+  return BLOCK_MARKET_PAIR_KEYS.includes(pairKey(pair));
+}

@@ -10,6 +10,8 @@ import { SCENTDEX_V5_ADDRESS } from "@/lib/contracts";
 import { useTokenStatus } from "@/lib/hooks/useTokenStatus";
 import {
   buildAmounts,
+  buildAmountsByBaseQty,
+  maxBaseForBudget,
   buildDomain,
   expiryFromChoice,
   ORDER_TYPES,
@@ -37,7 +39,7 @@ import { formatPrice } from "@/lib/format-price";
 import { deviationWarning, referencePrice } from "@/lib/price-deviation";
 import { useWeth } from "@/lib/hooks/useWeth";
 import { TOKENS, feeConfig, symbolLabel, type Pair, type Token } from "@/lib/tokens";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { formatUnits, parseUnits, type Hex } from "viem";
 import {
   useAccount,
@@ -52,13 +54,47 @@ import { PERMIT2_ABI, SCENTDEX_V5_ABI } from "@/lib/abi";
 import { PERMIT2_ADDRESS } from "@/lib/contracts";
 
 type Side = "buy" | "sell";
-type ExpiryChoice = "1d" | "1w" | "1mo" | "1y";
+export type ExpiryChoice = "1d" | "1w" | "1mo" | "1y";
 
 const DEFAULT_EXPIRY: ExpiryChoice = "1mo";
 
-export function PlaceOrder({ pair }: { pair: Pair }) {
+export function PlaceOrder({
+  pair,
+  initialSide = "sell",
+  embedded = false,
+  onPosted,
+  qtyMode = false,
+  renderPreview,
+}: {
+  pair: Pair;
+  /** Side preselected on mount (block market opens the form per side). */
+  initialSide?: Side;
+  /**
+   * Rendered inside the block market's "Post my block" modal: the modal
+   * supplies its own title bar, so the panel header and outer frame are
+   * dropped. Signing / posting logic is identical either way.
+   */
+  embedded?: boolean;
+  /** Fired after the order was accepted by POST /api/orders. */
+  onPosted?: () => void;
+  /**
+   * Block market (SCENT pairs, Alex 2026-12-23): both sides are entered as
+   * "unit price + how many base" ("1 SCENT を 100 円で 30 枚買いたい").
+   * The buy side's quote amount is derived (buildAmountsByBaseQty) instead
+   * of being typed as a budget. Off → the classic form, unchanged.
+   */
+  qtyMode?: boolean;
+  /** Block market: "how your block will look" card, shown once valid. */
+  renderPreview?: (p: {
+    side: Side;
+    price: number;
+    qty: number;
+    quoteTotal: bigint;
+    expiry: ExpiryChoice;
+  }) => ReactNode;
+}) {
   const t = useTranslator();
-  const [side, setSide] = useState<Side>("sell");
+  const [side, setSide] = useState<Side>(initialSide);
   /** Unit price the maker wants, expressed as quote per 1 base. */
   const [unitPrice, setUnitPrice] = useState("");
   /**
@@ -181,6 +217,11 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
       derivedReceive = sizeN * priceN;
       derivedReceiveSymbol = symbolLabel(quoteToken.symbol);
       grossInQuote = derivedReceive;
+    } else if (qtyMode) {
+      // Block market: size is the base quantity itself.
+      derivedReceive = sizeN;
+      derivedReceiveSymbol = symbolLabel(baseToken.symbol);
+      grossInQuote = sizeN * priceN;
     } else {
       derivedReceive = sizeN / priceN;
       derivedReceiveSymbol = symbolLabel(baseToken.symbol);
@@ -203,7 +244,7 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
       derivedReceive,
       derivedReceiveSymbol,
     };
-  }, [size, unitPrice, side, cfg.feeBps, cfg.feeSide, pair.base, pair.quote, baseToken.symbol, quoteToken.symbol]);
+  }, [size, unitPrice, side, qtyMode, cfg.feeBps, cfg.feeSide, pair.base, pair.quote, baseToken.symbol, quoteToken.symbol]);
 
   // Pre-build the order (bigint-exact) so the form can validate before sign:
   //  - null when inputs are empty/invalid, OR when the amounts round to 0
@@ -214,8 +255,10 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
     const priceN = Number(unitPrice);
     if (!Number.isFinite(sizeN) || !Number.isFinite(priceN) || sizeN <= 0 || priceN <= 0)
       return null;
-    return buildAmounts({ side, base: baseToken, quote: quoteToken, size, unitPrice, chainId });
-  }, [side, size, unitPrice, chainId, baseToken, quoteToken]);
+    return qtyMode
+      ? buildAmountsByBaseQty({ side, base: baseToken, quote: quoteToken, qty: size, unitPrice, chainId })
+      : buildAmounts({ side, base: baseToken, quote: quoteToken, size, unitPrice, chainId });
+  }, [side, size, unitPrice, chainId, baseToken, quoteToken, qtyMode]);
   const makerNeeded = builtOrder?.makerAmount ?? 0n;
 
   // -- Reasons we can't sign yet ---------------------------------------
@@ -235,11 +278,11 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
   if (!unitPrice || Number(unitPrice) <= 0)
     reasons.push(t("trade.placeOrder.enterPrice"));
   if (!size || Number(size) <= 0)
-    reasons.push(t("trade.placeOrder.enterAmount"));
+    reasons.push(t(qtyMode ? "trade.placeOrder.enterQty" : "trade.placeOrder.enterAmount"));
   // Amount-too-small: valid positive inputs but the order rounds to a zero
   // maker/taker amount (dust, e.g. 1e-20 SDT). Would be a degenerate order.
   else if (unitPrice && Number(unitPrice) > 0 && builtOrder === null)
-    reasons.push(t("trade.placeOrder.amountTooSmall"));
+    reasons.push(t(qtyMode ? "trade.placeOrder.qtyTooSmall" : "trade.placeOrder.amountTooSmall"));
   // Balance gate. WETH maker side counts WETH + wrappable ETH (auto-wrap);
   // every other maker token gates on the plain token balance so a maker
   // cannot sign an order for more than they hold (fails at fill otherwise).
@@ -282,23 +325,32 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
     const p = Number(unitPrice.replace(/[,\s]/g, ""));
     if (!Number.isFinite(p) || p <= 0) return null;
     if (side === "buy" && book.bestAsk !== null && p >= book.bestAsk)
-      return { key: "trade.placeOrder.crossesBookBuy" as const, at: book.bestAsk };
+      return { key: qtyMode ? ("trade.placeOrder.crossesFieldBuy" as const) : ("trade.placeOrder.crossesBookBuy" as const), at: book.bestAsk };
     if (side === "sell" && book.bestBid !== null && p <= book.bestBid)
-      return { key: "trade.placeOrder.crossesBookSell" as const, at: book.bestBid };
+      return { key: qtyMode ? ("trade.placeOrder.crossesFieldSell" as const) : ("trade.placeOrder.crossesBookSell" as const), at: book.bestBid };
     return null;
   })();
 
   function proceedToModal() {
     if (!account || !dexAddress) return;
 
-    const amounts = buildAmounts({
-      side,
-      base: baseToken,
-      quote: quoteToken,
-      size,
-      unitPrice,
-      chainId,
-    });
+    const amounts = qtyMode
+      ? buildAmountsByBaseQty({
+          side,
+          base: baseToken,
+          quote: quoteToken,
+          qty: size,
+          unitPrice,
+          chainId,
+        })
+      : buildAmounts({
+          side,
+          base: baseToken,
+          quote: quoteToken,
+          size,
+          unitPrice,
+          chainId,
+        });
     if (!amounts) {
       setLastResult({ ok: false, error: t("trade.placeOrder.couldNotBuild") });
       return;
@@ -586,12 +638,13 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
         };
         setLastResult({
           ok: false,
-          error: `Order book rejected: ${error ?? `HTTP ${res.status}`}`,
+          error: `${qtyMode ? "Could not post the block" : "Order book rejected"}: ${error ?? `HTTP ${res.status}`}`,
         });
         return;
       }
 
       setLastResult({ ok: true, signature });
+      onPosted?.();
       setModalOpen(false);
       setSize("");
       setUnitPrice("");
@@ -629,17 +682,25 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
       : null;
 
   return (
-    <section className="bg-bg-soft border border-line rounded-lg overflow-hidden flex flex-col">
-      <header className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <h2 className="text-[11px] uppercase tracking-[0.18em] text-fg-faint">
-          {t("trade.placeOrder.title")}
-        </h2>
-        <div className="flex items-center gap-1 text-[11px] font-mono text-fg-faint">
-          <kbd className="px-1.5 py-0.5 border border-line rounded">B</kbd>
-          <span className="text-fg-faint">/</span>
-          <kbd className="px-1.5 py-0.5 border border-line rounded">S</kbd>
-        </div>
-      </header>
+    <section
+      className={
+        embedded
+          ? "flex flex-col"
+          : "bg-bg-soft border border-line rounded-lg overflow-hidden flex flex-col"
+      }
+    >
+      {embedded ? null : (
+        <header className="flex items-center justify-between px-4 py-3 border-b border-line">
+          <h2 className="text-[11px] uppercase tracking-[0.18em] text-fg-faint">
+            {t("trade.placeOrder.title")}
+          </h2>
+          <div className="flex items-center gap-1 text-[11px] font-mono text-fg-faint">
+            <kbd className="px-1.5 py-0.5 border border-line rounded">B</kbd>
+            <span className="text-fg-faint">/</span>
+            <kbd className="px-1.5 py-0.5 border border-line rounded">S</kbd>
+          </div>
+        </header>
+      )}
 
       <div className="p-4 flex flex-col gap-4 flex-1">
         {/* Wallet balances for the current pair */}
@@ -679,6 +740,7 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
          */}
         <SizeField
           side={side}
+          qtyMode={qtyMode}
           baseSymbol={symbolLabel(pair.base)}
           quoteSymbol={symbolLabel(pair.quote)}
           value={size}
@@ -690,6 +752,18 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
           // buffer) since auto-wrap tops the difference up at sign time.
           balance={isWethMaker ? weth.spendable : makerStatus.balance}
           decimals={makerToken.decimals}
+          // Block market buy: a share of the quote balance → the SCENT
+          // count it buys at the entered price (floored, so the derived
+          // cost never exceeds that share). Needs a price first.
+          convert={
+            qtyMode && side === "buy"
+              ? (share) =>
+                  formatUnits(
+                    maxBaseForBudget(share, unitPrice, baseToken.decimals, quoteToken.decimals),
+                    baseToken.decimals,
+                  )
+              : undefined
+          }
           onPick={(v) => { setSize(v); if (lastResult) setLastResult(null); }}
         />
 
@@ -717,6 +791,25 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
         {crossesBook ? (
           <div className="mt-1 px-3 py-2 rounded-md border border-amber-500/40 bg-amber-500/[0.06] text-[11px] text-amber-300 leading-relaxed">
             {t(crossesBook.key).replace("{price}", formatPrice(crossesBook.at))}
+          </div>
+        ) : null}
+
+        {qtyMode && builtOrder && renderPreview
+          ? renderPreview({
+              side,
+              price: Number(unitPrice.replace(/[,\s]/g, "")),
+              qty: Number(size.replace(/[,\s]/g, "")),
+              quoteTotal: side === "sell" ? builtOrder.takerAmount : builtOrder.makerAmount,
+              expiry,
+            })
+          : null}
+
+        {qtyMode && side === "buy" && builtOrder ? (
+          <div className="px-3 py-2 rounded-md bg-white/[0.015] border border-line text-[13px]">
+            <Row
+              k={t("trade.placeOrder.buyCost")}
+              v={`${fmtNum(Number(formatUnits(builtOrder.makerAmount, quoteToken.decimals)))} ${symbolLabel(quoteToken.symbol)}`}
+            />
           </div>
         ) : null}
 
@@ -797,7 +890,7 @@ export function PlaceOrder({ pair }: { pair: Pair }) {
                 <span>{t("trade.placeOrder.orderPlacedHeader")}</span>
               </div>
               <div className="text-[12px] text-fg-dim mt-2 leading-relaxed">
-                {t("trade.placeOrder.orderPosted")}
+                {t(qtyMode ? "trade.placeOrder.orderPostedField" : "trade.placeOrder.orderPosted")}
               </div>
               <div className="text-[11px] text-fg-faint mt-1">
                 {t("trade.placeOrder.orderSigned")}{" "}
@@ -921,23 +1014,29 @@ function Field({
  */
 function SizeField({
   side,
+  qtyMode = false,
   baseSymbol,
   quoteSymbol,
   value,
   onChange,
 }: {
   side: "buy" | "sell";
+  qtyMode?: boolean;
   baseSymbol: string;
   quoteSymbol: string;
   value: string;
   onChange: (v: string) => void;
 }) {
   const t = useTranslator();
-  const label =
-    side === "sell"
+  const label = qtyMode
+    ? t(side === "sell" ? "trade.placeOrder.qtySellQuestion" : "trade.placeOrder.qtyBuyQuestion").replace(
+        "{base}",
+        baseSymbol,
+      )
+    : side === "sell"
       ? t("trade.placeOrder.sizeSellQuestion").replace("{base}", baseSymbol)
       : t("trade.placeOrder.sizeBuyQuestion").replace("{quote}", quoteSymbol);
-  const suffix = side === "sell" ? baseSymbol : quoteSymbol;
+  const suffix = side === "sell" || qtyMode ? baseSymbol : quoteSymbol;
   return (
     <Field label={label} suffix={suffix}>
       <input
@@ -1019,10 +1118,13 @@ function PercentButtons({
   balance,
   decimals,
   onPick,
+  convert,
 }: {
   balance: bigint;
   decimals: number;
   onPick: (decimalString: string) => void;
+  /** Maps the balance share (raw units) to the field value instead. */
+  convert?: (share: bigint) => string;
 }) {
   const pick = (pct: number) => {
     if (balance === 0n) {
@@ -1032,7 +1134,7 @@ function PercentButtons({
     // bigint-safe percentage: scale by 10000 to keep one decimal of pct
     // resolution (25/50/75/100 are integers so this is exact).
     const scaled = (balance * BigInt(pct)) / 100n;
-    onPick(formatUnits(scaled, decimals));
+    onPick(convert ? convert(scaled) : formatUnits(scaled, decimals));
   };
   return (
     <div className="grid grid-cols-4 gap-2">

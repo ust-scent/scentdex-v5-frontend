@@ -35,7 +35,19 @@ import {
   type PermitSingle,
   type SerialisedPermitSingle,
 } from "@/lib/permit2";
-import { PAIRS, TOKENS, symbolLabel, type Token } from "@/lib/tokens";
+import {
+  PAIRS,
+  TOKENS,
+  isBlockMarketPair,
+  symbolLabel,
+  type Token,
+} from "@/lib/tokens";
+import {
+  fillFromTakerGive,
+  proportionalTakerAmount,
+  remainingTakerGive,
+  type FillAmounts,
+} from "@/lib/fill-math";
 
 /** ms before "Confirming on chain…" gets a "tx is taking too long" warning. */
 const CONFIRM_TIMEOUT_MS = 90_000;
@@ -239,9 +251,26 @@ export function FillModal({
   // H-05: parse the taker's chosen fill size and mirror the contract's
   // partial-fill payment maths so preview, permit amount and the on-chain
   // call all agree to the wei.
+  //
+  // Block market (SCENT pairs, Alex 2026-12-23): the fill size is always a
+  // count of SCENT. On a sell block that is already the makerToken; on a
+  // BUY block the taker GIVES SCENT (takerToken), so the input switches to
+  // the taker's token and fillFromTakerGive converts it to fillMakerAmount
+  // (never paying more than typed, never exceeding the block). Every other
+  // pair keeps the makerToken input unchanged.
+  const blockMarket = Boolean(pairObj && isBlockMarketPair(pairObj));
+  const giveMode = Boolean(
+    blockMarket && pairObj && makerTokenMeta?.symbol === pairObj.quote,
+  );
+  const inputDecimals = giveMode
+    ? takerTokenMeta?.decimals ?? 18
+    : makerTokenMeta?.decimals ?? 18;
   const fillCalc = useMemo(
-    () => computeFill(order, fillInput, makerTokenMeta?.decimals ?? 18),
-    [order, fillInput, makerTokenMeta?.decimals],
+    () =>
+      giveMode
+        ? computeFillByGive(order, fillInput, inputDecimals)
+        : computeFill(order, fillInput, inputDecimals),
+    [order, fillInput, inputDecimals, giveMode],
   );
 
   const previewArgs = useMemo(() => {
@@ -294,13 +323,10 @@ export function FillModal({
     // amount (formatUnits round-trips losslessly through parseUnits), so
     // the default action stays "fill everything".
     if (order) {
-      const remaining =
-        BigInt(order.order.makerAmount) - BigInt(order.filledMakerAmount);
-      setFillInput(
-        remaining > 0n
-          ? formatUnits(remaining, makerTokenMeta?.decimals ?? 18)
-          : "",
-      );
+      const remaining = giveMode
+        ? remainingTakerGive(orderAmounts(order))
+        : BigInt(order.order.makerAmount) - BigInt(order.filledMakerAmount);
+      setFillInput(remaining > 0n ? formatUnits(remaining, inputDecimals) : "");
     }
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -482,6 +508,8 @@ export function FillModal({
   const takerAmount = BigInt(order.order.takerAmount);
   const filledMaker = BigInt(order.filledMakerAmount);
   const remainingMaker = makerAmount - filledMaker;
+  // What the fill-size input is denominated in, and its "All" value.
+  const maxInput = giveMode ? remainingTakerGive(orderAmounts(order)) : remainingMaker;
   // Taker-chosen fill size (H-05). Invalid input keeps the modal open but
   // disables Fill; the 0n fallbacks keep the display rows rendering.
   const fillMaker = fillCalc.fillMaker ?? 0n;
@@ -493,6 +521,15 @@ export function FillModal({
   // Display-only labels. symbolLabel surfaces WETH-TEST as "WETH-TEST（ETH）".
   const youReceiveSym = makerTokenMeta ? symbolLabel(makerTokenMeta.symbol) : "?";
   const youPaySym = takerTokenMeta ? symbolLabel(takerTokenMeta.symbol) : "?";
+  const inputSym = giveMode ? youPaySym : youReceiveSym;
+  // Block market asks in SCENT counts ("何枚買う？" / "何枚売る？").
+  const fillAmountLabel =
+    blockMarket && pairObj
+      ? t(giveMode ? "trade.fillModal.qtySellQuestion" : "trade.fillModal.qtyBuyQuestion").replace(
+          "{base}",
+          symbolLabel(pairObj.base),
+        )
+      : t("trade.fillModal.fillAmount");
 
   // V6 Case B disclosure: feeAmount / feeToken come from on-chain previewFee.
   // Case A: feeToken == takerToken — the taker's makerToken receive is full,
@@ -917,7 +954,7 @@ export function FillModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-full md:max-w-[480px] bg-bg-soft border border-line rounded-t-2xl md:rounded-2xl overflow-hidden">
+      <div className="w-full md:max-w-[480px] max-h-[92vh] overflow-y-auto bg-bg-soft border border-line rounded-t-2xl md:rounded-2xl">
         <header className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h2 className="text-[14px] font-medium uppercase tracking-[0.14em]">
             {t("trade.fillModal.title")}
@@ -947,10 +984,20 @@ export function FillModal({
           <Row
             label={t("trade.fillModal.price")}
             value={
-              <span className="font-mono tnum">
-                {priceNumber.toLocaleString("en-US", { maximumFractionDigits: 6 })}{" "}
-                {youPaySym} / {youReceiveSym}
-              </span>
+              blockMarket && pairObj ? (
+                // Block market: always "1 SCENT = X JPYC", whichever side
+                // the block is (a buy block's raw ratio is SCENT per JPYC).
+                <span className="font-mono tnum">
+                  1 {symbolLabel(pairObj.base)} ={" "}
+                  {orderUnitPrice.toLocaleString("en-US", { maximumFractionDigits: 6 })}{" "}
+                  {symbolLabel(pairObj.quote)}
+                </span>
+              ) : (
+                <span className="font-mono tnum">
+                  {priceNumber.toLocaleString("en-US", { maximumFractionDigits: 6 })}{" "}
+                  {youPaySym} / {youReceiveSym}
+                </span>
+              )
             }
           />
 
@@ -987,11 +1034,9 @@ export function FillModal({
               partial fill (the contract has supported this all along). */}
           <div>
             <div className="flex items-end justify-between mb-1.5 gap-2">
-              <span className="text-[12px] text-fg-dim">
-                {t("trade.fillModal.fillAmount")}
-              </span>
+              <span className="text-[12px] text-fg-dim">{fillAmountLabel}</span>
               <span className="text-[11px] text-fg-faint font-mono">
-                {youReceiveSym}
+                {inputSym}
               </span>
             </div>
             <div className="flex items-center gap-2 px-3 py-2.5 bg-white/[0.02] border border-line rounded-md focus-within:border-line-strong">
@@ -1001,12 +1046,12 @@ export function FillModal({
                 onChange={(e) => setFillInput(e.target.value)}
                 disabled={isAlreadyDone || (phase !== "idle" && phase !== "error")}
                 className="w-full bg-transparent outline-none text-[15px] font-mono tnum placeholder:text-fg-faint disabled:opacity-50"
-                aria-label={t("trade.fillModal.fillAmount")}
+                aria-label={fillAmountLabel}
               />
               <button
                 type="button"
                 onClick={() =>
-                  setFillInput(formatUnits(remainingMaker, baseDecimals))
+                  setFillInput(formatUnits(maxInput, inputDecimals))
                 }
                 disabled={isAlreadyDone || (phase !== "idle" && phase !== "error")}
                 className="shrink-0 px-2 py-1 rounded border border-line text-[11px] text-fg-dim hover:text-fg hover:border-line-strong transition-colors disabled:opacity-50"
@@ -1014,20 +1059,45 @@ export function FillModal({
                 {t("trade.fillModal.fillAmountMax")}
               </button>
             </div>
+            {/* Quick sizes (block market, 2026-12-23): a share of what is
+                still left on this order. Same bigint maths as Max, so the
+                value round-trips through computeFill unchanged. */}
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              {[25, 50, 75].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() =>
+                    setFillInput(
+                      formatUnits(
+                        (maxInput * BigInt(pct)) / 100n,
+                        inputDecimals,
+                      ),
+                    )
+                  }
+                  disabled={isAlreadyDone || (phase !== "idle" && phase !== "error")}
+                  className="py-1 rounded border border-line text-[11px] text-fg-dim hover:text-fg hover:border-line-strong transition-colors disabled:opacity-50"
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
             <div className="mt-1 text-[11px] text-fg-faint">
-              {t("trade.fillModal.partialHint")}
+              {t(blockMarket ? "trade.fillModal.partialHintField" : "trade.fillModal.partialHint")}
             </div>
           </div>
 
           {fillCalc.error === "range" ? (
             <Note kind="warn">
-              {t("trade.fillModal.fillAmountRange")
-                .replace("{max}", formatBalance(remainingMaker, baseDecimals))
-                .replace("{symbol}", youReceiveSym)}
+              {t(blockMarket ? "trade.fillModal.qtyRange" : "trade.fillModal.fillAmountRange")
+                .replace("{max}", formatBalance(maxInput, inputDecimals))
+                .replace("{symbol}", inputSym)}
             </Note>
           ) : null}
           {fillCalc.error === "tooSmall" ? (
-            <Note kind="warn">{t("trade.fillModal.fillAmountTooSmall")}</Note>
+            <Note kind="warn">
+              {t(blockMarket ? "trade.fillModal.qtyTooSmall" : "trade.fillModal.fillAmountTooSmall")}
+            </Note>
           ) : null}
 
           {feeAppliesToTakerReceive ? (
@@ -1288,19 +1358,38 @@ function computeFill(
   return { fillMaker: parsed, fillTaker, error: null };
 }
 
-/** Wei-exact mirror of ScentDexV6._proportionalTakerAmount (r6). */
-function proportionalTakerAmount(
-  fillMaker: bigint,
-  makerAmount: bigint,
-  takerAmount: bigint,
-  filledMaker: bigint,
-  filledTaker: bigint,
-): bigint {
-  const remainingTakerQuota =
-    takerAmount > filledTaker ? takerAmount - filledTaker : 0n;
-  if (filledMaker + fillMaker === makerAmount) return remainingTakerQuota;
-  const rawCeil = (fillMaker * takerAmount + makerAmount - 1n) / makerAmount;
-  return rawCeil > remainingTakerQuota ? remainingTakerQuota : rawCeil;
+function orderAmounts(order: FillOrder) {
+  return {
+    makerAmount: BigInt(order.order.makerAmount),
+    takerAmount: BigInt(order.order.takerAmount),
+    filledMaker: BigInt(order.filledMakerAmount),
+    filledTaker: BigInt(order.filledTakerAmount),
+  };
+}
+
+/**
+ * Block market BUY block: the input is the SCENT the taker gives (the
+ * order's takerToken). Same strict parsing as computeFill (C-L3: excess
+ * fraction digits are rejected, never rounded); conversion to
+ * fillMakerAmount is lib/fill-math.ts fillFromTakerGive.
+ */
+function computeFillByGive(
+  order: FillOrder | null,
+  fillInput: string,
+  takerDecimals: number,
+): FillAmounts {
+  if (!order) return { fillMaker: null, fillTaker: null, error: null };
+  const cleaned = fillInput.replace(/[,\s]/g, "");
+  const frac = cleaned.split(".")[1];
+  if (frac !== undefined && frac.length > takerDecimals)
+    return { fillMaker: null, fillTaker: null, error: "range" };
+  let give: bigint;
+  try {
+    give = parseUnits(cleaned, takerDecimals);
+  } catch {
+    return { fillMaker: null, fillTaker: null, error: "range" };
+  }
+  return fillFromTakerGive(orderAmounts(order), give);
 }
 
 // Silence "unused" lint for the empty-permit constants still imported for

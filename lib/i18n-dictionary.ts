@@ -435,6 +435,72 @@ export type Dictionary = {
   "activeOffers.empty.title": string;
   "activeOffers.empty.body": string;
 
+  // Block market (SCENT pairs, 2026-12-23)
+  "blockMarket.sort.label": string;
+  "blockMarket.sort.best": string;
+  "blockMarket.sort.qty": string;
+  "blockMarket.sort.new": string;
+  "blockMarket.filter.minQty": string;
+  "blockMarket.filter.minQtyAny": string;
+  "blockMarket.filter.hideFar": string;
+  "blockMarket.post": string;
+  "blockMarket.post.title": string;
+  "blockMarket.side.wantBuy": string;
+  "blockMarket.side.wantSell": string;
+  "blockMarket.stats.cheapestSeller": string;
+  "blockMarket.stats.highestBuyer": string;
+  "blockMarket.stats.blocks": string;
+  "blockMarket.zone.sellTitle": string;
+  "blockMarket.zone.sellHint": string;
+  "blockMarket.zone.buyTitle": string;
+  "blockMarket.zone.buyHint": string;
+  "blockMarket.zone.count": string;
+  "blockMarket.pill.selling": string;
+  "blockMarket.pill.buying": string;
+  "blockMarket.card.unit": string;
+  "blockMarket.card.selling": string;
+  "blockMarket.card.buying": string;
+  "blockMarket.card.total": string;
+  "blockMarket.card.best": string;
+  "blockMarket.card.vsMarket": string;
+  "blockMarket.card.cancelsOften": string;
+  "blockMarket.card.taken": string;
+  "blockMarket.card.you": string;
+  "blockMarket.card.left": string;
+  "blockMarket.card.ctaBuy": string;
+  "blockMarket.card.ctaSell": string;
+  "blockMarket.card.ctaYours": string;
+  "blockMarket.empty.sellers": string;
+  "blockMarket.empty.buyers": string;
+  "blockMarket.empty.cta": string;
+  "blockMarket.recent.title": string;
+  "blockMarket.recent.bought": string;
+  "blockMarket.recent.sold": string;
+  "blockMarket.recent.empty": string;
+  "blockMarket.own.title": string;
+  "blockMarket.own.body": string;
+  "blockMarket.close": string;
+  "trade.fillModal.qtyBuyQuestion": string;
+  "trade.fillModal.qtySellQuestion": string;
+  "trade.fillModal.qtyRange": string;
+  "trade.fillModal.qtyTooSmall": string;
+  "trade.placeOrder.qtyBuyQuestion": string;
+  "trade.placeOrder.qtySellQuestion": string;
+  "trade.placeOrder.enterQty": string;
+  "trade.placeOrder.qtyTooSmall": string;
+  "trade.placeOrder.buyCost": string;
+  "blockMarket.post.previewTitle": string;
+  "trade.myOrders.amountFilledQty": string;
+  "trade.myOrders.amountQty": string;
+  "trade.history.amountQty": string;
+  "trade.myOrders.hideOnlyField": string;
+  "trade.myOrders.hideOnlyHintField": string;
+  "trade.myOrders.onchainNotCancelledTooltipField": string;
+  "trade.placeOrder.crossesFieldBuy": string;
+  "trade.placeOrder.crossesFieldSell": string;
+  "trade.placeOrder.orderPostedField": string;
+  "trade.fillModal.partialHintField": string;
+
   // FAQ page
   "faq.page.title": string;
   "faq.notFilled.title": string;
@@ -955,6 +1021,71 @@ const en: Dictionary = {
   "activeOffers.empty.title": "No active offers yet.",
   "activeOffers.empty.body":
     "Place an order to start the market, or check back in a moment.",
+
+  "blockMarket.sort.label": "Sort",
+  "blockMarket.sort.best": "Best price first",
+  "blockMarket.sort.qty": "Largest quantity",
+  "blockMarket.sort.new": "Newest",
+  "blockMarket.filter.minQty": "Need at least",
+  "blockMarket.filter.minQtyAny": "any",
+  "blockMarket.filter.hideFar": "Hide ±30% off market",
+  "blockMarket.post": "Post my block",
+  "blockMarket.post.title": "Post my block",
+  "blockMarket.side.wantBuy": "I want to buy {base}",
+  "blockMarket.side.wantSell": "I want to sell {base}",
+  "blockMarket.stats.cheapestSeller": "Cheapest seller",
+  "blockMarket.stats.highestBuyer": "Highest buyer",
+  "blockMarket.stats.blocks": "Blocks on field",
+  "blockMarket.zone.sellTitle": "People selling {base}",
+  "blockMarket.zone.sellHint": "Pick a block to buy {base} from it. You can take part of a block.",
+  "blockMarket.zone.buyTitle": "People buying {base}",
+  "blockMarket.zone.buyHint": "Pick a block to sell your {base} into it. You can fill part of a block.",
+  "blockMarket.zone.count": "{n} blocks · {qty} {base}",
+  "blockMarket.pill.selling": "SELLING",
+  "blockMarket.pill.buying": "BUYING",
+  "blockMarket.card.unit": "1 {base} =",
+  "blockMarket.card.selling": "Selling",
+  "blockMarket.card.buying": "Buying",
+  "blockMarket.card.total": "Total",
+  "blockMarket.card.best": "★ Best price",
+  "blockMarket.card.vsMarket": "{sign}{pct}% vs market",
+  "blockMarket.card.cancelsOften": "⚠ cancels often",
+  "blockMarket.card.taken": "{pct}% taken",
+  "blockMarket.card.you": "you",
+  "blockMarket.card.left": "{t} left",
+  "blockMarket.card.ctaBuy": "Buy",
+  "blockMarket.card.ctaSell": "Sell",
+  "blockMarket.card.ctaYours": "Yours",
+  "blockMarket.empty.sellers": "No sellers match these filters.",
+  "blockMarket.empty.buyers": "No buyers match these filters.",
+  "blockMarket.empty.cta": "Be the first — post a block.",
+  "blockMarket.recent.title": "Recent matches",
+  "blockMarket.recent.bought": "BOUGHT",
+  "blockMarket.recent.sold": "SOLD",
+  "blockMarket.recent.empty": "No matches yet.",
+  "blockMarket.own.title": "Your block",
+  "blockMarket.own.body": "This is your block. Others see it on the field and can take all or part of it until it expires ({exp}).",
+  "blockMarket.close": "Close",
+  "trade.fillModal.qtyBuyQuestion": "How many {base} to buy?",
+  "trade.fillModal.qtySellQuestion": "How many {base} to sell?",
+  "trade.fillModal.qtyRange": "Enter an amount above 0 and up to {max} {symbol}.",
+  "trade.fillModal.qtyTooSmall": "This amount is too small to settle — the payment side rounds to zero.",
+  "trade.placeOrder.qtyBuyQuestion": "How many {base} do you want to buy?",
+  "trade.placeOrder.qtySellQuestion": "How many {base} do you want to sell?",
+  "trade.placeOrder.enterQty": "Enter an amount",
+  "trade.placeOrder.qtyTooSmall": "Amount too small",
+  "trade.placeOrder.buyCost": "You pay when fully taken",
+  "blockMarket.post.previewTitle": "How your block will look on the field",
+  "trade.myOrders.amountFilledQty": "Amount / Filled",
+  "trade.myOrders.amountQty": "Amount",
+  "trade.history.amountQty": "Amount",
+  "trade.myOrders.hideOnlyField": "Remove from field only",
+  "trade.myOrders.hideOnlyHintField": "Free, but NOT a real cancel: the block leaves the field, yet your signature stays valid on-chain until expiry and anyone who already holds it can still fill it.",
+  "trade.myOrders.onchainNotCancelledTooltipField": "This block was only removed from the field. Its signature is still valid on-chain until expiry, so it can still be filled. Cancel it on-chain to make it permanently unfillable.",
+  "trade.placeOrder.crossesFieldBuy": "This buy price is at or above the cheapest seller on the field ({price}). It can be taken immediately at your price — taking that block now is faster. Based on every block on the field, including any hidden as unfillable.",
+  "trade.placeOrder.crossesFieldSell": "This sell price is at or below the highest buyer on the field ({price}). It can be taken immediately at your price — taking that block now is faster. Based on every block on the field, including any hidden as unfillable.",
+  "trade.placeOrder.orderPostedField": "Your block is on the field. Others will see it within a few seconds.",
+  "trade.fillModal.partialHintField": "You can fill part of this block. The rest stays on the field.",
 
   "faq.page.title": "FAQ",
   "faq.notFilled.title": "Why isn't my order filled?",
@@ -1479,6 +1610,71 @@ const ja: Dictionary = {
   "activeOffers.empty.title": "公開中のオファーはまだありません。",
   "activeOffers.empty.body":
     "注文を出して市場を立ち上げるか、しばらくしてから再度ご確認ください。",
+
+  "blockMarket.sort.label": "並び順",
+  "blockMarket.sort.best": "いい値段から",
+  "blockMarket.sort.qty": "枚数が多い順",
+  "blockMarket.sort.new": "新しい順",
+  "blockMarket.filter.minQty": "最低枚数",
+  "blockMarket.filter.minQtyAny": "指定なし",
+  "blockMarket.filter.hideFar": "相場から±30%以上を隠す",
+  "blockMarket.post": "自分のブロックを出す",
+  "blockMarket.post.title": "自分のブロックを出す",
+  "blockMarket.side.wantBuy": "{base} を買いたい",
+  "blockMarket.side.wantSell": "{base} を売りたい",
+  "blockMarket.stats.cheapestSeller": "一番安い売り手",
+  "blockMarket.stats.highestBuyer": "一番高い買い手",
+  "blockMarket.stats.blocks": "場のブロック数",
+  "blockMarket.zone.sellTitle": "{base} を売っている人",
+  "blockMarket.zone.sellHint": "ブロックを選んで {base} を買えます。一部だけ買うこともできます。",
+  "blockMarket.zone.buyTitle": "{base} を買っている人",
+  "blockMarket.zone.buyHint": "ブロックを選んで手持ちの {base} を売れます。一部だけ売ることもできます。",
+  "blockMarket.zone.count": "{n} ブロック · {qty} {base}",
+  "blockMarket.pill.selling": "売り",
+  "blockMarket.pill.buying": "買い",
+  "blockMarket.card.unit": "1 {base} =",
+  "blockMarket.card.selling": "売りたい枚数",
+  "blockMarket.card.buying": "買いたい枚数",
+  "blockMarket.card.total": "合計",
+  "blockMarket.card.best": "★ 一番いい値段",
+  "blockMarket.card.vsMarket": "相場から {sign}{pct}%",
+  "blockMarket.card.cancelsOften": "⚠ よく取り消す人",
+  "blockMarket.card.taken": "{pct}% 取られ済み",
+  "blockMarket.card.you": "あなた",
+  "blockMarket.card.left": "残り {t}",
+  "blockMarket.card.ctaBuy": "買う",
+  "blockMarket.card.ctaSell": "売る",
+  "blockMarket.card.ctaYours": "自分",
+  "blockMarket.empty.sellers": "条件に合う売り手はいません。",
+  "blockMarket.empty.buyers": "条件に合う買い手はいません。",
+  "blockMarket.empty.cta": "最初のブロックを出してみましょう。",
+  "blockMarket.recent.title": "最近の約定",
+  "blockMarket.recent.bought": "買い",
+  "blockMarket.recent.sold": "売り",
+  "blockMarket.recent.empty": "まだ約定はありません。",
+  "blockMarket.own.title": "あなたのブロック",
+  "blockMarket.own.body": "これはあなたのブロックです。期限（{exp}）まで、ほかの人が全部または一部を取れます。",
+  "blockMarket.close": "閉じる",
+  "trade.fillModal.qtyBuyQuestion": "何枚買う？",
+  "trade.fillModal.qtySellQuestion": "何枚売る？",
+  "trade.fillModal.qtyRange": "0 より大きく {max} {symbol} 以下の枚数を入力してください。",
+  "trade.fillModal.qtyTooSmall": "枚数が少なすぎて決済できません（支払側が 0 に丸められます）。",
+  "trade.placeOrder.qtyBuyQuestion": "{base} を何枚買いたい？",
+  "trade.placeOrder.qtySellQuestion": "{base} を何枚売りたい？",
+  "trade.placeOrder.enterQty": "枚数を入力",
+  "trade.placeOrder.qtyTooSmall": "枚数が少なすぎます",
+  "trade.placeOrder.buyCost": "全部約定したときの支払額",
+  "blockMarket.post.previewTitle": "場ではこう見えます",
+  "trade.myOrders.amountFilledQty": "枚数 / 約定済み",
+  "trade.myOrders.amountQty": "枚数",
+  "trade.history.amountQty": "枚数",
+  "trade.myOrders.hideOnlyField": "場から外すだけ",
+  "trade.myOrders.hideOnlyHintField": "無料ですが本当の取消ではありません。場からは消えますが、署名は期限までオンチェーンで有効なままで、署名を持っている人は約定できます。",
+  "trade.myOrders.onchainNotCancelledTooltipField": "このブロックは場から外しただけです。署名は期限までオンチェーンで有効なので、まだ約定される可能性があります。オンチェーンで取り消すと、二度と約定できなくなります。",
+  "trade.placeOrder.crossesFieldBuy": "この買い価格は場で一番安い売り手（{price}）以上です。この価格ですぐに約定される可能性があります。今すぐ取引したいなら、そのブロックを取る方が早いです。※場に出ている全ブロック（残高不足等で非表示のものを含む）に基づく警告です。",
+  "trade.placeOrder.crossesFieldSell": "この売り価格は場で一番高い買い手（{price}）以下です。この価格ですぐに約定される可能性があります。今すぐ取引したいなら、そのブロックを取る方が早いです。※場に出ている全ブロック（残高不足等で非表示のものを含む）に基づく警告です。",
+  "trade.placeOrder.orderPostedField": "場にブロックを出しました。数秒以内にほかの人にも表示されます。",
+  "trade.fillModal.partialHintField": "この注文は一部だけ約定できます。残りは場に残ります。",
 
   "faq.page.title": "よくある質問",
   "faq.notFilled.title": "注文が約定しないのはなぜですか?",

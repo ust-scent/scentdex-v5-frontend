@@ -10,7 +10,8 @@
     "legal:split": "node scripts/split-legal-multilingual.mjs",
     "keeper": "node scripts/keeper-bot.mjs",
     "migrate:keeper": "node scripts/migrate-keeper-flags.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "playwright test -c playwright.unit.config.ts"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.10",

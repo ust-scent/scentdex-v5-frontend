@@ -7,7 +7,19 @@ import { useWalletFills, type WalletFill } from "@/lib/hooks/useWalletFills";
 import { SCENTDEX_V5_ABI } from "@/lib/abi";
 import { SCENTDEX_V5_ADDRESS } from "@/lib/contracts";
 import { hashOrder, type Order } from "@/lib/order";
-import { TOKENS, symbolLabel, type Token } from "@/lib/tokens";
+import {
+  BLOCK_MARKET_PAIR_KEYS,
+  TOKENS,
+  isBlockMarketPair,
+  symbolLabel,
+  type Pair,
+  type Token,
+} from "@/lib/tokens";
+
+/** SCENT pairs (block market) count SCENT in 枚 and talk about "the field". */
+function isFieldPair(pairKey: string): boolean {
+  return BLOCK_MARKET_PAIR_KEYS.includes(pairKey);
+}
 import { useEffect, useMemo, useState } from "react";
 import {
   formatUnits,
@@ -113,7 +125,9 @@ function useMyOrders(chainId: number) {
   return { orders, loading, refresh };
 }
 
-export function BottomTabs() {
+export function BottomTabs({ pair }: { pair?: Pair } = {}) {
+  // Active /trade tab: SCENT pairs label the quantity column 枚数.
+  const fieldTab = Boolean(pair && isBlockMarketPair(pair));
   const t = useTranslator();
   const chainId = useChainId();
   const [tab, setTab] = useState<Tab>("orders");
@@ -139,9 +153,9 @@ export function BottomTabs() {
       </div>
 
       {tab === "orders" ? (
-        <MyOrders orders={orders} loading={loading} onChanged={refresh} />
+        <MyOrders orders={orders} loading={loading} onChanged={refresh} fieldTab={fieldTab} />
       ) : null}
-      {tab === "history" ? <History orders={orders} loading={loading} /> : null}
+      {tab === "history" ? <History orders={orders} loading={loading} fieldTab={fieldTab} /> : null}
       {tab === "permit2" ? <Permit2 /> : null}
     </section>
   );
@@ -181,10 +195,12 @@ function MyOrders({
   orders,
   loading,
   onChanged,
+  fieldTab = false,
 }: {
   orders: ApiOrder[];
   loading: boolean;
   onChanged: () => void;
+  fieldTab?: boolean;
 }) {
   const t = useTranslator();
   const { isConnected } = useAccount();
@@ -246,7 +262,9 @@ function MyOrders({
             <div>{t("trade.myOrders.pair")}</div>
             <div>{t("trade.myOrders.side")}</div>
             <div>{t("trade.myOrders.price")}</div>
-            <div className="text-right">{t("trade.myOrders.amountFilled")}</div>
+            <div className="text-right">
+              {t(fieldTab ? "trade.myOrders.amountFilledQty" : "trade.myOrders.amountFilled")}
+            </div>
             <div className="text-center">{t("trade.myOrders.status")}</div>
             <div className="text-right">{t("trade.myOrders.action")}</div>
           </div>
@@ -355,7 +373,7 @@ function OrderRow({
           {needsApproval ? (
             <ApprovalBadge symbol={sellSymbol} />
           ) : null}
-          {offchainOnly ? <OffchainOnlyBadge /> : null}
+          {offchainOnly ? <OffchainOnlyBadge field={isFieldPair(o.pair)} /> : null}
           {onchainCancelled ? <OnchainCancelledBadge /> : null}
         </div>
         <div className="text-right">
@@ -382,7 +400,7 @@ function OrderRow({
               {side.toUpperCase()}
             </span>
             {needsApproval ? <ApprovalBadge symbol={sellSymbol} /> : null}
-            {offchainOnly ? <OffchainOnlyBadge /> : null}
+            {offchainOnly ? <OffchainOnlyBadge field={isFieldPair(o.pair)} /> : null}
             {onchainCancelled ? <OnchainCancelledBadge /> : null}
           </div>
           <StatusBadge status={o.status} />
@@ -390,7 +408,9 @@ function OrderRow({
         <div className="grid grid-cols-2 gap-y-1.5 text-[13px] mb-3">
           <span className="text-fg-faint">{t("trade.myOrders.price")}</span>
           <span className="text-right font-mono tnum">{fmtPrice(price)}</span>
-          <span className="text-fg-faint">{t("trade.myOrders.amount")}</span>
+          <span className="text-fg-faint">
+            {t(isFieldPair(o.pair) ? "trade.myOrders.amountQty" : "trade.myOrders.amount")}
+          </span>
           <span className="text-right font-mono tnum">{fmtAmount(amount)}</span>
           <span className="text-fg-faint">{t("trade.myOrders.filled")}</span>
           <span className="text-right">
@@ -432,7 +452,7 @@ const CANCEL_TYPES = {
  *    only flips our DB row; the signature stays valid on-chain until
  *    expiry. The label and hint say so plainly.
  */
-function CancelButton({
+export function CancelButton({
   order,
   onChanged,
   block,
@@ -492,7 +512,11 @@ function CancelButton({
     }
   };
 
-  const hideLabel = busy || signing ? t("trade.myOrders.cancelling") : t("trade.myOrders.hideOnly");
+  const field = isFieldPair(order.pair);
+  const hideLabel = busy || signing
+    ? t("trade.myOrders.cancelling")
+    : t(field ? "trade.myOrders.hideOnlyField" : "trade.myOrders.hideOnly");
+  const hideHint = t(field ? "trade.myOrders.hideOnlyHintField" : "trade.myOrders.hideOnlyHint");
 
   return (
     <div className={block ? "w-full flex flex-col gap-1.5" : "inline-flex flex-col items-end gap-1"}>
@@ -500,7 +524,7 @@ function CancelButton({
       <button
         onClick={hideFromBook}
         disabled={busy || signing}
-        title={t("trade.myOrders.hideOnlyHint")}
+        title={hideHint}
         className={
           block
             ? "w-full py-1.5 rounded-md text-[12px] text-fg-faint hover:text-fg-dim disabled:opacity-60"
@@ -511,7 +535,7 @@ function CancelButton({
       </button>
       {block ? (
         <span className="text-[11px] text-fg-faint leading-snug">
-          {t("trade.myOrders.hideOnlyHint")}
+          {hideHint}
         </span>
       ) : null}
       {error ? (
@@ -704,11 +728,15 @@ function useOnchainCancelState(orders: ApiOrder[]) {
   };
 }
 
-function OffchainOnlyBadge() {
+function OffchainOnlyBadge({ field = false }: { field?: boolean }) {
   const t = useTranslator();
   return (
     <span
-      title={t("trade.myOrders.onchainNotCancelledTooltip")}
+      title={t(
+        field
+          ? "trade.myOrders.onchainNotCancelledTooltipField"
+          : "trade.myOrders.onchainNotCancelledTooltip",
+      )}
       className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 whitespace-nowrap"
     >
       ⚠ {t("trade.myOrders.onchainNotCancelled")}
@@ -774,7 +802,15 @@ type HistoryItem =
       role: "maker" | "taker";
     };
 
-function History({ orders, loading }: { orders: ApiOrder[]; loading: boolean }) {
+function History({
+  orders,
+  loading,
+  fieldTab = false,
+}: {
+  orders: ApiOrder[];
+  loading: boolean;
+  fieldTab?: boolean;
+}) {
   const t = useTranslator();
   const { isConnected } = useAccount();
   const fills = useWalletFills();
@@ -857,7 +893,9 @@ function History({ orders, loading }: { orders: ApiOrder[]; loading: boolean }) 
         <div>{t("trade.history.time")}</div>
         <div>{t("trade.history.pair")}</div>
         <div>{t("trade.history.side")}</div>
-        <div className="text-right">{t("trade.history.amount")}</div>
+        <div className="text-right">
+          {t(fieldTab ? "trade.history.amountQty" : "trade.history.amount")}
+        </div>
         <div className="text-right">{t("trade.history.price")}</div>
         <div className="text-center">{t("trade.myOrders.status")}</div>
       </div>
@@ -891,7 +929,7 @@ function History({ orders, loading }: { orders: ApiOrder[]; loading: boolean }) 
                 <HistoryStatusBadge status={status} />
                 {it.kind === "order" && offchainOnlyHashes.has(it.orderHash) ? (
                   <div className="mt-1">
-                    <OffchainOnlyBadge />
+                    <OffchainOnlyBadge field={isFieldPair(it.pair)} />
                   </div>
                 ) : null}
               </div>
@@ -911,7 +949,7 @@ function History({ orders, loading }: { orders: ApiOrder[]; loading: boolean }) 
                   </span>
                   <HistoryStatusBadge status={status} />
                   {it.kind === "order" && offchainOnlyHashes.has(it.orderHash) ? (
-                    <OffchainOnlyBadge />
+                    <OffchainOnlyBadge field={isFieldPair(it.pair)} />
                   ) : null}
                 </div>
                 <span className="text-[11px] font-mono tnum text-fg-faint">
@@ -919,7 +957,9 @@ function History({ orders, loading }: { orders: ApiOrder[]; loading: boolean }) 
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-y-1 text-[13px]">
-                <span className="text-fg-faint">{t("trade.history.amount")}</span>
+                <span className="text-fg-faint">
+                  {t(isFieldPair(it.pair) ? "trade.history.amountQty" : "trade.history.amount")}
+                </span>
                 <span className="text-right font-mono tnum">{fmtAmount(it.amount)}</span>
                 <span className="text-fg-faint">{t("trade.history.price")}</span>
                 <span className="text-right font-mono tnum">{fmtPrice(it.price)}</span>

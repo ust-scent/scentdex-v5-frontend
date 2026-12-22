@@ -3,7 +3,7 @@
 import { FillModal, type FillOrder } from "@/app/components/FillModal";
 import { useOrderFillability } from "@/lib/hooks/useOrderFillability";
 import { formatPrice } from "@/lib/format-price";
-import { TOKENS, type Pair } from "@/lib/tokens";
+import { TOKENS, symbolLabel, type Pair } from "@/lib/tokens";
 import { useEffect, useMemo, useState } from "react";
 import { formatUnits, type Address, type Hex } from "viem";
 import { useAccount, useChainId } from "wagmi";
@@ -169,9 +169,11 @@ function OfferCard({
   const t = useTranslator();
   const isSell = card.side === "sell";
 
-  const badgeBg = isSell ? "bg-emerald-500/15" : "bg-rose-500/15";
-  const badgeFg = isSell ? "text-emerald-300" : "text-rose-300";
-  const badgeBorder = isSell ? "border-emerald-500/30" : "border-rose-500/30";
+  // Same side colours as the order book and the block market: sell = red,
+  // buy = green. (This card used to invert them — SELL green / BUY red.)
+  const badgeBg = isSell ? "bg-sell-soft" : "bg-buy-soft";
+  const badgeFg = isSell ? "text-sell" : "text-buy";
+  const badgeBorder = isSell ? "border-sell/30" : "border-buy/30";
   const badgeText = isSell
     ? t("activeOffers.badge.sell")
     : t("activeOffers.badge.buy");
@@ -211,12 +213,14 @@ function OfferCard({
         <div className="text-[18px] font-medium tnum text-fg">
           {card.amount.toFixed(2)}{" "}
           <span className="text-[13px] text-fg-dim font-normal">
-            {pair.base}
+            {symbolLabel(pair.base)}
           </span>
         </div>
         <div className="text-[13px] text-fg-dim tnum mt-0.5">
           @ {formatPrice(card.price)}{" "}
-          <span className="text-fg-faint font-normal">{pair.quote}</span>
+          <span className="text-fg-faint font-normal">
+            {symbolLabel(pair.quote)}
+          </span>
         </div>
       </div>
 
@@ -286,19 +290,28 @@ function deriveCards(
     const baseDecimals = baseToken.decimals;
     const quoteDecimals = quoteToken.decimals;
 
+    // Partial fills: show what is still takeable (remaining), not the
+    // original size. Unit price comes from the FULL amounts and is constant.
+    const filledRaw = BigInt(o.filledMakerAmount ?? "0");
+    const remainingMaker =
+      makerAmount > filledRaw ? makerAmount - filledRaw : 0n;
+    if (remainingMaker === 0n) continue;
+
     let amount: number;
     let price: number;
     if (isSell) {
-      amount = Number(formatUnits(makerAmount, baseDecimals));
+      const fullBase = Number(formatUnits(makerAmount, baseDecimals));
       const quote = Number(formatUnits(takerAmount, quoteDecimals));
-      price = quote / amount;
+      price = quote / fullBase;
+      amount = Number(formatUnits(remainingMaker, baseDecimals));
     } else {
-      amount = Number(formatUnits(takerAmount, baseDecimals));
+      const fullBase = Number(formatUnits(takerAmount, baseDecimals));
       const quote = Number(formatUnits(makerAmount, quoteDecimals));
-      price = quote / amount;
+      price = quote / fullBase;
+      const remainingBase = (takerAmount * remainingMaker) / makerAmount;
+      amount = Number(formatUnits(remainingBase, baseDecimals));
     }
 
-    const filledRaw = BigInt(o.filledMakerAmount);
     const filledPct =
       makerAmount > 0n ? Number((filledRaw * 10000n) / makerAmount) / 100 : 0;
 
