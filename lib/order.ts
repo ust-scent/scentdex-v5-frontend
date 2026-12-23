@@ -224,12 +224,29 @@ export function buildAmounts({
     return null;
   }
 
+  // The maker's own amount is parsed straight from their input string
+  // (exact). The counter-amount is derived from size × price entirely in
+  // bigint so no float rounding leaks into the on-chain values — critical
+  // for dust-priced pairs like 1 SDT = 0.000005 WETH where the old
+  // `(sizeN * priceN).toFixed(18)` path lost precision in the low wei.
+  const sizeFrac = toFraction(size);
+  const priceFrac = toFraction(unitPrice);
+  if (sizeFrac === null || priceFrac === null || priceFrac.num === 0n) {
+    return null;
+  }
+
   if (side === "sell") {
     // Sell base → user gives base, receives quote.
+    // takerQuoteWei = round( size × price × 10^quoteDecimals )
+    //   size × price = (sizeNum/10^sizeScale) × (priceNum/10^priceScale)
     const makerAmount = safeParse(size, base.decimals);
-    const quoteFloat = sizeN * priceN;
-    const takerAmount = safeParse(quoteFloat.toFixed(18), quote.decimals);
-    if (makerAmount === null || takerAmount === null) return null;
+    const numer =
+      sizeFrac.num * priceFrac.num * pow10(quote.decimals);
+    const denom = pow10(sizeFrac.scale + priceFrac.scale);
+    const takerAmount = roundDiv(numer, denom);
+    if (makerAmount === null || makerAmount === 0n || takerAmount === 0n) {
+      return null;
+    }
     return {
       makerToken: chainAddr(base, chainId),
       takerToken: chainAddr(quote, chainId),
@@ -239,16 +256,48 @@ export function buildAmounts({
   }
 
   // Buy base → user gives quote (budget), receives base.
+  // takerBaseWei = round( budget ÷ price × 10^baseDecimals )
+  //   budget ÷ price = (sizeNum/10^sizeScale) ÷ (priceNum/10^priceScale)
+  //                  = sizeNum × 10^priceScale / (10^sizeScale × priceNum)
   const makerAmount = safeParse(size, quote.decimals);
-  const baseFloat = sizeN / priceN;
-  const takerAmount = safeParse(baseFloat.toFixed(18), base.decimals);
-  if (makerAmount === null || takerAmount === null) return null;
+  const numer = sizeFrac.num * pow10(priceFrac.scale + base.decimals);
+  const denom = pow10(sizeFrac.scale) * priceFrac.num;
+  const takerAmount = roundDiv(numer, denom);
+  if (makerAmount === null || makerAmount === 0n || takerAmount === 0n) {
+    return null;
+  }
   return {
     makerToken: chainAddr(quote, chainId),
     takerToken: chainAddr(base, chainId),
     makerAmount,
     takerAmount,
   };
+}
+
+/** 10^n as a bigint (n >= 0). */
+function pow10(n: number): bigint {
+  return 10n ** BigInt(n);
+}
+
+/** Round-half-up integer division for positive numerator/denominator. */
+function roundDiv(numer: bigint, denom: bigint): bigint {
+  if (denom === 0n) return 0n;
+  return (numer + denom / 2n) / denom;
+}
+
+/**
+ * Parse a non-negative decimal string into an exact fraction
+ * `value = num / 10^scale`. Returns null for empty / malformed / signed /
+ * exponent inputs. "0.000005" → { num: 5n, scale: 6 }.
+ */
+function toFraction(s: string): { num: bigint; scale: number } | null {
+  // Strip grouping commas / whitespace so "1,000,000" parses like "1000000".
+  const trimmed = s.replace(/[,\s]/g, "");
+  if (!trimmed || trimmed === "." || !/^\d*\.?\d*$/.test(trimmed)) return null;
+  const [intPart = "", fracPart = ""] = trimmed.split(".");
+  const digits = intPart + fracPart;
+  if (digits === "") return null;
+  return { num: BigInt(digits), scale: fracPart.length };
 }
 
 function safeParse(value: string, decimals: number): bigint | null {
@@ -268,4 +317,87 @@ function chainAddr(token: Token, chainId: number): Address {
     );
   }
   return addr;
+}
+
+/**
+ * Block-market builder (SCENT pairs, Alex 2026-12-23: "1 SCENT を 100 円で
+ * 30 枚買いたい"). Both sides are entered the same way — a unit price
+ * (quote per 1 base) and a QUANTITY OF BASE — instead of a quote budget on
+ * the buy side.
+ *
+ *   - SELL: identical to `buildAmounts` (size is already base there).
+ *   - BUY:  takerAmount = qty, exact (parseUnits of the typed base amount;
+ *           more fraction digits than the base token has → null, never a
+ *           silent rounding of what the user receives).
+ *           makerAmount = qty × price in quote units, computed in bigint,
+ *           rounded half-up — the same rounding `buildAmounts` uses for the
+ *           sell side's derived counter-amount. Zero after rounding → null
+ *           (dust order the contract would refuse).
+ */
+export function buildAmountsByBaseQty({
+  side,
+  base,
+  quote,
+  qty,
+  unitPrice,
+  chainId,
+}: {
+  side: "buy" | "sell";
+  base: Token;
+  quote: Token;
+  /** Base quantity, decimal string. */
+  qty: string;
+  /** Quote per 1 base, decimal string. */
+  unitPrice: string;
+  chainId: number;
+}): {
+  makerToken: Address;
+  takerToken: Address;
+  makerAmount: bigint;
+  takerAmount: bigint;
+} | null {
+  if (side === "sell") {
+    return buildAmounts({ side, base, quote, size: qty, unitPrice, chainId });
+  }
+  if (!base.addresses[chainId] || !quote.addresses[chainId]) return null;
+  const qtyFrac = toFraction(qty);
+  const priceFrac = toFraction(unitPrice);
+  if (qtyFrac === null || priceFrac === null) return null;
+  if (qtyFrac.num === 0n || priceFrac.num === 0n) return null;
+  if (qtyFrac.scale > base.decimals) return null;
+
+  const takerAmount = qtyFrac.num * pow10(base.decimals - qtyFrac.scale);
+  const makerAmount = roundDiv(
+    qtyFrac.num * priceFrac.num * pow10(quote.decimals),
+    pow10(qtyFrac.scale + priceFrac.scale),
+  );
+  if (makerAmount === 0n || takerAmount === 0n) return null;
+  return {
+    makerToken: chainAddr(quote, chainId),
+    takerToken: chainAddr(base, chainId),
+    makerAmount,
+    takerAmount,
+  };
+}
+
+/**
+ * Largest base quantity (in base wei, floored) whose BUY-block cost at
+ * `unitPrice` fits in `budget` quote wei. Used by the % buttons of the
+ * block-market post form (a share of the quote balance → a base quantity).
+ * Because the qty is floored, buildAmountsByBaseQty's half-up rounded cost
+ * for it can never exceed the budget.
+ */
+export function maxBaseForBudget(
+  budget: bigint,
+  unitPrice: string,
+  baseDecimals: number,
+  quoteDecimals: number,
+): bigint {
+  const p = toFraction(unitPrice);
+  if (p === null || p.num === 0n || budget <= 0n) return 0n;
+  // qty_wei = budget × 10^baseDec × 10^priceScale / (priceNum × 10^quoteDec)
+  return (
+    (budget * pow10(baseDecimals) * pow10(p.scale)) /
+    (p.num * pow10(quoteDecimals))
+  );
 }
